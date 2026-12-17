@@ -1,0 +1,159 @@
+{
+  "base_url": "http://127.0.0.1:8000",
+  "description": "Локальный прототип мониторинга вакансий HoReCa. Swagger UI доступен по /docs.",
+  "endpoints": [
+    {
+      "path": "/api/vacancies",
+      "method": "GET",
+      "query": {
+        "position": "string, required",
+        "city": "string, required"
+      },
+      "description": "Возвращает точные совпадения должности и города; допускает уточнение города в скобках после должности."
+    },
+    {
+      "path": "/api/hh/import-url",
+      "method": "POST",
+      "body": {
+        "url": "HTTPS-ссылка на публичную вакансию hh.ru"
+      },
+      "response": {
+        "imported": "0 или 1",
+        "updated": "0 или 1",
+        "method": "official_api или открытая страница HH",
+        "vacancy": "извлечённая VacancyCreate с нормализованной зарплатой и статусом проверки"
+      },
+      "description": "Загружает текущие данные указанной вакансии. Query-параметры исходной ссылки удаляются."
+    },
+    {
+      "path": "/api/hh/search",
+      "method": "POST",
+      "body": {
+        "position": "string",
+        "city": "string",
+        "limit": "integer, 1..15, default 15"
+      },
+      "response": {
+        "found": "integer",
+        "market_found": "integer",
+        "target_found": "integer",
+        "imported": "integer",
+        "updated": "integer",
+        "method": "источник запроса",
+        "warnings": "ошибки чтения отдельных объявлений"
+      },
+      "description": "Ищет до 15 вакансий по должности и городу и отдельно — объявления работодателя «Кулинария Конфетки-Бараночки». В выборку попадают только совпадения по должности и городу. HH API используется при настройке HH_USER_AGENT; иначе читаются открытые страницы HH."
+    },
+    {
+      "path": "/api/vacancies/import",
+      "method": "POST",
+      "body": {
+        "vacancies": [
+          {
+            "id_vacancy": "string, optional; generated if omitted",
+            "source": "hh.ru | avito.ru | manual | synthetic",
+            "company": "string",
+            "position": "string",
+            "city": "string",
+            "salary_range": "исходный текст зарплаты",
+            "contract_type": "gross | net | unknown",
+            "schedule_graph": "string",
+            "working_conditions": "string",
+            "link": "string, http(s) URL or empty",
+            "fixation_date": "YYYY-MM-DD",
+            "publication_date": "YYYY-MM-DD or null"
+          }
+        ]
+      },
+      "response": {
+        "imported": "integer"
+      },
+      "description": "Добавляет вакансии и нормализует зарплату на сервере."
+    },
+    {
+      "path": "/api/analysis",
+      "method": "GET",
+      "query": {
+        "position": "string, required",
+        "city": "string, required"
+      },
+      "response": {
+        "target_comparison": {
+          "company": "название целевого работодателя",
+          "found": "всего вакансий целевого работодателя",
+          "included": "вакансий целевого работодателя с принятой зарплатой",
+          "market_count": "принятые вакансии прочих работодателей",
+          "average_salary_net_monthly": "средняя зарплата целевого работодателя на руки",
+          "market_average_salary_net_monthly": "средняя прочих работодателей на руки",
+          "difference_net_monthly": "разница между целевой компанией и рынком",
+          "difference_percent": "процентная разница относительно рынка",
+          "reference_link": "ссылка на последнее объявление целевого работодателя",
+          "reference_salary_net_monthly": "нормализованная зарплата в последнем объявлении"
+        }
+      },
+      "description": "Возвращает показатели по всем принятым вакансиям, частые условия, распределение, отдельное сравнение с целевым работодателем и черновик."
+    },
+    {
+      "path": "/api/vacancies/{vacancy_id}/decision",
+      "method": "PATCH",
+      "body": {
+        "status": "accepted | rejected"
+      },
+      "description": "Обновляет решение менеджера. Записи без распознанной зарплаты или ссылки нельзя принять."
+    },
+    {
+      "path": "/api/draft",
+      "method": "PUT",
+      "body": {
+        "position": "string",
+        "city": "string",
+        "text": "edited draft",
+        "decision": "pending | accepted | rejected"
+      }
+    },
+    {
+      "path": "/api/export.csv",
+      "method": "GET",
+      "query": {
+        "position": "string, required",
+        "city": "string, required"
+      },
+      "description": "Экспортирует исходные значения, статусы и нормализованные суммы в CSV."
+    },
+    {
+      "path": "/api/vacancies/import-xlsx",
+      "method": "POST",
+      "body": {
+        "file": "multipart/form-data, .xlsx file up to 10 MB; sheet must contain Должность and Город columns"
+      },
+      "response": {
+        "imported": "integer"
+      },
+      "description": "Validates and imports worksheet rows. Duplicate IDs return 409; invalid rows return a row-specific 422."
+    },
+    {
+      "path": "/api/export.xlsx",
+      "method": "GET",
+      "query": {
+        "position": "string, required",
+        "city": "string, required"
+      },
+      "description": "Downloads an Excel workbook with the summary and vacancy sheets; source URLs are clickable."
+    }
+  ],
+  "hh": {
+    "official_api": "Anonymous search/detail API calls require a descriptive HH_USER_AGENT; this environment returned 403/bad_user_agent responses.",
+    "fallback": "Read public HH search and vacancy pages, at most 10 per search; stop on HTTP 429.",
+    "default_region": {
+      "host": "volgograd.hh.ru",
+      "area_id": "24"
+    }
+  },
+  "normalization": {
+    "tax_rate": "13% assumption",
+    "hourly_monthly_hours": 176,
+    "shift_monthly_shifts": 22,
+    "range_method": "Среднее арифметическое нижней и верхней границ",
+    "unclear_salary": "Требует проверки; не включается в аналитику"
+  }
+}
