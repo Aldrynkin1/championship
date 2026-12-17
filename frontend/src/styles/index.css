@@ -7,6 +7,8 @@
 @import "./target.css";
 @import "./panels.css";
 @import "./offers.css";
+@import "./condition-offers.css";
+@import "./vacancy-details.css";
 @import "./report-sources.css";
 @import "./table.css";
 @import "./vacancy-rows.css";

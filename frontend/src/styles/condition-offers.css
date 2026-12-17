@@ -1,0 +1,88 @@
+.condition-offers-section {
+  margin-bottom: 12px;
+}
+.condition-offers-section h3,
+.company-offers-heading {
+  margin: 0 0 7px;
+  color: #78839a;
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.condition-offers {
+  max-height: 270px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.condition-offer {
+  border-bottom: 1px solid #eef0f5;
+}
+.condition-offer > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 2px;
+  color: #53607b;
+  cursor: pointer;
+  font-size: 10px;
+  list-style: none;
+}
+.condition-offer > summary::-webkit-details-marker {
+  display: none;
+}
+.condition-offer > summary::after {
+  content: "+";
+  order: 2;
+  color: #6758dc;
+  font-size: 15px;
+}
+.condition-offer[open] > summary::after {
+  content: "−";
+}
+.condition-offer > summary strong {
+  order: 1;
+  margin-left: auto;
+  color: #5c4cdb;
+}
+.condition-offer ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0 0 9px;
+  list-style: none;
+}
+.condition-offer li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  background: #fafbfe;
+  border-radius: 7px;
+}
+.condition-offer li > div {
+  display: grid;
+  gap: 3px;
+}
+.condition-offer li strong {
+  color: #505b74;
+  font-size: 9px;
+}
+.condition-offer li span,
+.condition-offer li small {
+  color: #8992a4;
+  font-size: 8px;
+}
+.condition-offer li a {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 3px;
+  color: #5c4cdb;
+  font-size: 8px;
+  font-weight: 700;
+}
+.company-offers-heading {
+  margin-top: 12px;
+}

@@ -51,9 +51,19 @@ export function VacancyRow({ vacancy, busy, onDecision }: Props) {
         {notes && <small className="salary-note">{notes}</small>}
       </td>
       <td className="salary-net">{formatMoney(vacancy.salary_net_monthly)}</td>
-      <td>
-        {vacancy.schedule_graph || "—"}
-        <small>{vacancy.working_conditions || "Условия не указаны"}</small>
+      <td className="vacancy-terms-cell">
+        <details className="vacancy-details">
+          <summary>Показать график и условия</summary>
+          <div>
+            <p>
+              <strong>График:</strong> {vacancy.schedule_graph || "не указан"}
+            </p>
+            <p>
+              <strong>Что предлагает:</strong>{" "}
+              {vacancy.working_conditions || "условия не указаны"}
+            </p>
+          </div>
+        </details>
       </td>
       <td>
         <span

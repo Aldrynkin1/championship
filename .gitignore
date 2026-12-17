@@ -10,6 +10,7 @@ __pycache__/
 coverage.xml
 htmlcov/
 .coverage*
+node_modules
 
 # Local configuration and logs
 .env

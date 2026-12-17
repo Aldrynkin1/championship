@@ -1,8 +1,10 @@
 import { ListChecks } from "lucide-react";
+import { ConditionOffers } from "./ConditionOffers";
 import { OfferItem } from "./OfferItem";
 import type { Vacancy } from "../types";
 
 interface Props {
+  conditions: Array<{ name: string; count: number }>;
   vacancies: Vacancy[];
 }
 
@@ -17,7 +19,7 @@ function groupByCompany(vacancies: Vacancy[]) {
   );
 }
 
-export function CompanyOffers({ vacancies }: Props) {
+export function CompanyOffers({ conditions, vacancies }: Props) {
   const companies = groupByCompany(vacancies);
   return (
     <section className="panel conditions-panel">
@@ -30,6 +32,8 @@ export function CompanyOffers({ vacancies }: Props) {
           <ListChecks size={18} />
         </span>
       </div>
+      <ConditionOffers conditions={conditions} vacancies={vacancies} />
+      <h3 className="company-offers-heading">По компаниям</h3>
       {companies.length ? (
         <div className="company-offers">
           {companies.map(([company, offers]) => (
@@ -52,8 +56,8 @@ export function CompanyOffers({ vacancies }: Props) {
         </p>
       )}
       <p className="panel-footnote">
-        Раскройте компанию: зарплата, график, условия и ссылка на исходное
-        объявление.
+        Раскройте условие или компанию, чтобы увидеть конкретные вакансии и
+        источники.
       </p>
     </section>
   );

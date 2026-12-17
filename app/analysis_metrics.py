@@ -34,10 +34,21 @@ def salary_summary(included: list[dict]) -> dict:
 
 
 def condition_counts(included: list[dict]) -> list[dict]:
-    counts = Counter(
-        condition.strip()
-        for row in included
-        for condition in row["working_conditions"].split(",")
-        if condition.strip()
-    )
-    return [{"name": name, "count": count} for name, count in counts.most_common()]
+    counts = Counter()
+    labels = {}
+    for row in included:
+        seen = set()
+        for raw_condition in row["working_conditions"].split(","):
+            name = " ".join(raw_condition.split())
+            key = name.casefold()
+            if not key or key in seen:
+                continue
+            seen.add(key)
+            counts[key] += 1
+            current = labels.get(key)
+            if current is None or (current.islower() and name[:1].isupper()):
+                labels[key] = name
+    return [
+        {"name": labels[key], "count": count}
+        for key, count in counts.most_common()
+    ]

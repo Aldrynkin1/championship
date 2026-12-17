@@ -15,9 +15,7 @@ import { useMonitoring } from "./hooks/useMonitoring";
 export default function App() {
   const data = useMonitoring();
   const actions = useDashboardActions(data);
-  const hasDemo = data.vacancies.some(
-    (vacancy) => vacancy.source === "synthetic",
-  );
+  const hasDemo = data.vacancies.some(({ source }) => source === "synthetic");
   return (
     <div className="app-shell">
       <TopBar />
@@ -64,7 +62,10 @@ export default function App() {
         <TargetComparison comparison={data.analysis?.target_comparison} />
         <div className="insights-grid">
           <SalaryChart entries={data.analysis?.salary_distribution} />
-          <CompanyOffers vacancies={data.vacancies} />
+          <CompanyOffers
+            conditions={data.analysis?.conditions ?? []}
+            vacancies={data.vacancies}
+          />
         </div>
         <VacancyTable
           vacancies={data.vacancies}

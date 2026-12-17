@@ -1,6 +1,7 @@
 import unittest
 
 import main
+from app.analysis_metrics import condition_counts
 from app.models.vacancy import VacancyCreate
 
 
@@ -12,6 +13,22 @@ class AnalysisTests(unittest.TestCase):
 
     def tearDown(self):
         main.load_initial()
+
+    def test_condition_counts_merge_case_variants_per_vacancy(self):
+        counts = condition_counts(
+            [
+                {"working_conditions": "Премии, премии, Обучение"},
+                {"working_conditions": "премии, обучение"},
+            ]
+        )
+
+        self.assertEqual(
+            counts,
+            [
+                {"name": "Премии", "count": 2},
+                {"name": "Обучение", "count": 2},
+            ],
+        )
 
     def test_exact_position_and_city_filter_keeps_unrelated_rows_out(self):
         self.assertEqual(main.selected_vacancies("Продавец-кассир", "Волжский"), [])

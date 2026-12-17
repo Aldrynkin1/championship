@@ -1,0 +1,16 @@
+{
+  "name": "salary-radar",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently --kill-others --names api,web --prefix-colors blue,green \"python -m uvicorn main:app --reload --host 127.0.0.1\" \"npm --prefix frontend run dev -- --host 127.0.0.1\"",
+    "build": "npm --prefix frontend run build",
+    "start": "python -m uvicorn main:app --host 127.0.0.1 --port 8000",
+    "lint": "npm --prefix frontend run lint",
+    "format": "npm --prefix frontend run format",
+    "test": "python -m unittest discover -s tests -v"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}
