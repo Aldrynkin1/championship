@@ -1,0 +1,81 @@
+.vacancy-company {
+  min-width: 190px;
+}
+.vacancy-company strong {
+  display: inline-block;
+  color: #2e3952;
+  font-size: 11px;
+}
+.vacancy-company > span:not(.target-tag),
+.vacancy-company a {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 5px;
+}
+.vacancy-company small {
+  letter-spacing: 0.04em;
+}
+.vacancy-company a {
+  width: fit-content;
+  color: #5c4cdb;
+  font-size: 9px;
+}
+.vacancy-company .source-demo {
+  color: #b68026;
+}
+.target-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 3px 5px;
+  color: #5b4add;
+  background: #efedff;
+  border-radius: 4px;
+  font-size: 7px;
+  font-weight: 800;
+  vertical-align: 1px;
+}
+.salary-net {
+  color: #2e3952;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.salary-note {
+  max-width: 185px;
+  color: #9a6d25;
+}
+.missing-link {
+  color: #b3773e !important;
+}
+.status-badge {
+  display: inline-block;
+  padding: 4px 7px;
+  border-radius: 12px;
+  font-size: 8px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.status-accepted {
+  color: #20845d;
+  background: #e8f8f0;
+}
+.status-review {
+  color: #a5771e;
+  background: #fff5df;
+}
+.status-rejected {
+  color: #a94b57;
+  background: #fff0f1;
+}
+.row-action {
+  display: block;
+  margin-top: 7px;
+  padding: 0;
+  color: #6758dc;
+  background: transparent;
+  border: 0;
+  font-size: 9px;
+}
+.row-action:disabled {
+  color: #a5a9b5;
+}

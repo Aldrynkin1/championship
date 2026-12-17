@@ -1,0 +1,68 @@
+.target-card {
+  padding: 19px 21px;
+  margin: 18px 0;
+  background: linear-gradient(112deg, #f1efff, #f8f7ff 64%, #fff);
+  border: 1px solid #e5e1ff;
+  border-radius: 15px;
+}
+.target-heading {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.target-icon,
+.heading-icon {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  color: #5948d9;
+  background: #e9e6ff;
+  border-radius: 10px;
+}
+.target-heading h2,
+.section-heading h2 {
+  margin: 3px 0 0;
+  color: #26314b;
+  font-size: 16px;
+  letter-spacing: -0.02em;
+}
+.comparison-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  padding: 6px 9px;
+  color: #777f91;
+  background: #fff;
+  border: 1px solid #ebeaf0;
+  border-radius: 20px;
+  font-size: 9px;
+  font-weight: 750;
+}
+.comparison-pill.positive {
+  color: #20855c;
+}
+.comparison-pill.negative {
+  color: #bd5360;
+}
+.target-card p {
+  margin: 13px 0 0;
+  color: #59647e;
+  font-size: 12px;
+  line-height: 1.65;
+}
+.target-card small {
+  display: block;
+  margin-top: 7px;
+  color: #8b6a25;
+  font-size: 10px;
+}
+.target-link {
+  display: inline-block;
+  margin-top: 8px;
+  color: #5a48dc;
+  font-size: 10px;
+  font-weight: 700;
+}

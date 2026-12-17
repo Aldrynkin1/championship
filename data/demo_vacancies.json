@@ -1,0 +1,80 @@
+[
+  {
+    "id_vacancy": "demo-001",
+    "source": "synthetic",
+    "company": "Учебное кафе «Уют»",
+    "position": "Продавец-кассир",
+    "city": "Волгоград",
+    "salary_range": "48 700 руб./мес. до вычета",
+    "contract_type": "gross",
+    "schedule_graph": "2/2",
+    "working_conditions": "питание, обучение",
+    "link": "",
+    "fixation_date": "2026-12-17"
+  },
+  {
+    "id_vacancy": "demo-002",
+    "source": "synthetic",
+    "company": "Учебная пекарня «Тесто»",
+    "position": "Продавец-кассир",
+    "city": "Волгоград",
+    "salary_range": "от 55 000 до 65 000 руб./мес. на руки",
+    "contract_type": "net",
+    "schedule_graph": "2/2",
+    "working_conditions": "питание, ДМС",
+    "link": "",
+    "fixation_date": "2026-12-17"
+  },
+  {
+    "id_vacancy": "demo-003",
+    "source": "synthetic",
+    "company": "Учебная кофейня «Зёрна»",
+    "position": "Продавец-кассир",
+    "city": "Волгоград",
+    "salary_range": "500 руб./час",
+    "contract_type": "unknown",
+    "schedule_graph": "Гибкий",
+    "working_conditions": "питание",
+    "link": "",
+    "fixation_date": "2026-12-17"
+  },
+  {
+    "id_vacancy": "demo-004",
+    "source": "synthetic",
+    "company": "Учебная столовая «Обед»",
+    "position": "Продавец-кассир",
+    "city": "Волгоград",
+    "salary_range": "2 500 руб./смена",
+    "contract_type": "gross",
+    "schedule_graph": "Сменный",
+    "working_conditions": "питание, развозка",
+    "link": "",
+    "fixation_date": "2026-12-17"
+  },
+  {
+    "id_vacancy": "demo-005",
+    "source": "synthetic",
+    "company": "Учебное бистро «Угол»",
+    "position": "Продавец-кассир",
+    "city": "Волгоград",
+    "salary_range": "По договорённости",
+    "contract_type": "unknown",
+    "schedule_graph": "5/2",
+    "working_conditions": "обучение",
+    "link": "",
+    "fixation_date": "2026-12-17"
+  },
+  {
+    "id_vacancy": "demo-006",
+    "source": "synthetic",
+    "company": "Учебный магазин «Соседний»",
+    "position": "Продавец",
+    "city": "Волжский",
+    "salary_range": "45 000 руб./мес. до вычета",
+    "contract_type": "gross",
+    "schedule_graph": "2/2",
+    "working_conditions": "питание",
+    "link": "",
+    "fixation_date": "2026-12-17"
+  }
+]
