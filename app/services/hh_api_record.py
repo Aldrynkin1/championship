@@ -2,7 +2,7 @@ from datetime import date
 
 from .hh_conditions import _conditions
 from .hh_http import HHSourceError, canonical_vacancy_url
-from .hh_salary import _publication_date
+from .hh_salary import _currency_label, _publication_date
 
 
 def _record_from_api_item(item: dict) -> dict:
@@ -24,8 +24,7 @@ def _record_from_api_item(item: dict) -> dict:
         "WEEK": "руб./неделю",
         "YEAR": "руб./год",
     }.get(unit, "руб.")
-    currency = salary.get("currency", "RUB")
-    currency_label = "₽" if currency == "RUB" else str(currency)
+    currency_label = _currency_label(salary.get("currency"))
     salary_range = f"{amount} {currency_label}/{unit_label.removeprefix('руб./')}"
     contract_type = _contract_type(salary.get("gross"))
     employer = item.get("employer") or {}
@@ -66,5 +65,6 @@ def _canonical_api_link(url: str) -> tuple[str, str]:
     try:
         canonical, vacancy_id, _ = canonical_vacancy_url(url)
     except HHSourceError as error:
-        raise HHSourceError("HH API вернул вакансию без корректной ссылки.") from error
+        message = "HH API вернул вакансию без корректной ссылки."
+        raise HHSourceError(message) from error
     return canonical, vacancy_id

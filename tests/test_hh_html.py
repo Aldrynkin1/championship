@@ -2,9 +2,23 @@ import json
 import unittest
 
 from app.services.hh import _record_from_html_page
+from app.services.hh_salary import _salary_from_job_posting
 
 
 class HHHtmlRecordTests(unittest.TestCase):
+    def test_rur_structured_salary_is_rendered_as_rubles(self):
+        salary, _ = _salary_from_job_posting(
+            {
+                "baseSalary": {
+                    "currency": "RUR",
+                    "value": {"minValue": 50_000, "unitText": "MONTH"},
+                }
+            },
+            "",
+        )
+
+        self.assertIn("₽", salary)
+
     def test_structured_vacancy_data_extracts_fields(self):
         job = {
             "@context": "https://schema.org/",

@@ -24,6 +24,30 @@ class NormalizeSalaryTests(unittest.TestCase):
         self.assertEqual(shift["salary_net_monthly"], 47_850)
         self.assertEqual(shift["salary_unit"], "shift")
 
+    def test_daily_weekly_and_yearly_rates_convert_to_monthly(self):
+        daily = normalize_salary("5 000 ₽/день", "net")
+        weekly = normalize_salary("60 000 ₽/неделю", "net")
+        yearly = normalize_salary("1 200 000 ₽/год", "net")
+
+        self.assertEqual(
+            (daily["salary_net_monthly"], daily["salary_unit"]), (110_000, "day")
+        )
+        self.assertEqual(
+            (weekly["salary_net_monthly"], weekly["salary_unit"]), (260_000, "week")
+        )
+        self.assertEqual(
+            (yearly["salary_net_monthly"], yearly["salary_unit"]), (100_000, "year")
+        )
+
+    def test_non_ruble_currencies_require_manual_review(self):
+        for currency in ("KZT", "USD", "EUR"):
+            with self.subTest(currency=currency):
+                result = normalize_salary(f"500 000 {currency}/мес.", "net")
+
+                self.assertIsNone(result["salary_net_monthly"])
+                self.assertEqual(result["salary_status"], "requires_review")
+                self.assertIn(currency, result["salary_note"])
+
     def test_undisclosed_salary_is_never_imputed(self):
         result = normalize_salary("По договорённости")
 

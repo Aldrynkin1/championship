@@ -1,6 +1,12 @@
 import re
 from datetime import date
 
+
+def _currency_label(currency: object) -> str:
+    code = str(currency or "RUB").upper()
+    return "₽" if code in {"RUB", "RUR"} else code
+
+
 def _amount_text(amount: int | float) -> str:
     return f"{amount:,.0f}".replace(",", " ")
 
@@ -29,8 +35,7 @@ def _salary_from_job_posting(job: dict, visible_text: str) -> tuple[str, str]:
         "WEEK": "руб./неделю",
         "YEAR": "руб./год",
     }.get(unit, "руб.")
-    currency = base_salary.get("currency", "RUB")
-    currency_label = "₽" if currency == "RUB" else str(currency)
+    currency_label = _currency_label(base_salary.get("currency"))
     salary_range = f"{amount} {currency_label}/{unit_label.removeprefix('руб./')}"
     return _salary_basis(salary_range, lower, upper, visible_text)
 

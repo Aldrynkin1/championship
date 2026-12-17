@@ -33,5 +33,8 @@ def build_analysis(position: str, city: str) -> dict:
             "ndfl_rate": 0.13,
             "hours_per_month": 176,
             "shifts_per_month": 22,
+            "days_per_month": 22,
+            "weeks_per_year": 52,
+            "months_per_year": 12,
         },
     }

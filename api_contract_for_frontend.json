@@ -153,7 +153,11 @@
     "tax_rate": "13% assumption",
     "hourly_monthly_hours": 176,
     "shift_monthly_shifts": 22,
+    "daily_monthly_workdays": 22,
+    "weekly_yearly_weeks": 52,
+    "yearly_months": 12,
     "range_method": "Среднее арифметическое нижней и верхней границ",
-    "unclear_salary": "Требует проверки; не включается в аналитику"
+    "unclear_salary": "Требует проверки; не включается в аналитику",
+    "foreign_currency": "Требует ручной проверки; обменный курс не применяется"
   }
 }
