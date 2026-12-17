@@ -1,0 +1,69 @@
+.bottom-grid {
+  display: grid;
+  grid-template-columns: 1.1fr 0.9fr;
+  align-items: start;
+  gap: 14px;
+}
+.manual-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px;
+}
+.manual-form label {
+  font-size: 10px;
+}
+.manual-form input,
+.manual-form select,
+.manual-form textarea {
+  width: 100%;
+  padding: 8px 9px;
+  font-size: 10px;
+}
+.manual-form textarea,
+.conclusion-panel textarea {
+  resize: vertical;
+}
+.field-wide {
+  grid-column: 1 / -1;
+}
+.manual-form button {
+  width: fit-content;
+}
+.conclusion-panel {
+  display: grid;
+}
+.conclusion-panel .section-heading {
+  margin-bottom: 10px;
+}
+.draft-status {
+  width: fit-content;
+  padding: 5px 8px;
+  margin-bottom: 9px;
+  color: #717a8c;
+  background: #f1f3f7;
+  border-radius: 5px;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+.draft-accepted {
+  color: #20845d;
+  background: #e8f8f0;
+}
+.draft-rejected {
+  color: #a94b57;
+  background: #fff0f1;
+}
+.conclusion-panel textarea {
+  min-height: 132px;
+  padding: 11px;
+  color: #59647b;
+  font-size: 10px;
+  line-height: 1.65;
+}
+.draft-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 11px;
+}
