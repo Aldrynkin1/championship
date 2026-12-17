@@ -1,0 +1,64 @@
+.report-sources {
+  margin-top: 12px;
+  border-top: 1px solid #eef0f5;
+}
+.report-sources > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 0 2px;
+  color: #4f42cf;
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 750;
+  list-style: none;
+}
+.report-sources > summary::-webkit-details-marker {
+  display: none;
+}
+.report-sources > summary::after {
+  content: "+";
+  margin-left: auto;
+}
+.report-sources[open] > summary::after {
+  content: "−";
+}
+.report-sources > summary span {
+  color: #8992a4;
+  font-size: 9px;
+  font-weight: 500;
+}
+.report-sources ol {
+  display: grid;
+  gap: 8px;
+  max-height: 280px;
+  overflow-y: auto;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.report-sources li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  background: #fafbfe;
+  border-radius: 7px;
+}
+.report-sources li > div {
+  display: grid;
+  gap: 3px;
+}
+.report-sources li strong {
+  color: #505b74;
+  font-size: 9px;
+}
+.report-sources li span {
+  color: #8992a4;
+  font-size: 8px;
+}
+.missing-link {
+  color: #a46a23;
+  font-size: 9px;
+}
