@@ -4,6 +4,38 @@
   gap: 13px;
   margin: 18px 0;
 }
+.data-evidence {
+  margin: 14px 0 18px;
+  padding: 14px 17px;
+  color: #59647e;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 11px;
+}
+.data-evidence-heading,
+.data-evidence-details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+}
+.data-evidence-heading {
+  justify-content: space-between;
+  color: #29344c;
+}
+.data-evidence-heading span,
+.data-evidence-details {
+  color: #74809a;
+}
+.data-evidence-details {
+  margin-top: 9px;
+}
+.data-evidence p {
+  margin: 9px 0 0;
+  color: #7a849a;
+  line-height: 1.5;
+}
 .metric-card {
   position: relative;
   min-height: 130px;

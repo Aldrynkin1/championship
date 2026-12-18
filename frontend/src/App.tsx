@@ -1,6 +1,7 @@
 import { AlertTriangle, ArrowRight } from "lucide-react";
 import { CompanyOffers } from "./components/CompanyOffers";
 import { ConclusionEditor } from "./components/ConclusionEditor";
+import { DataEvidence } from "./components/DataEvidence";
 import { ManualVacancyForm } from "./components/ManualVacancyForm";
 import { MetricCards } from "./components/MetricCards";
 import { NoticeBanner } from "./components/NoticeBanner";
@@ -36,10 +37,14 @@ export default function App() {
         <SearchPanel
           position={data.position}
           city={data.city}
+          dateFrom={data.dateFrom}
+          dateTo={data.dateTo}
           loading={data.loading}
           busy={actions.busy !== null}
           onPosition={data.setPosition}
           onCity={data.setCity}
+          onDateFrom={data.setDateFrom}
+          onDateTo={data.setDateTo}
           onRefresh={() => data.refresh(data.position, data.city, true)}
           onSearch={actions.searchMarket}
           onImportLink={actions.importLink}
@@ -58,6 +63,7 @@ export default function App() {
             Они не используются в расчёте при наличии реальных вакансий.
           </div>
         )}
+        <DataEvidence vacancies={data.vacancies} />
         <MetricCards analysis={data.analysis} loading={data.loading} />
         <TargetComparison comparison={data.analysis?.target_comparison} />
         <div className="insights-grid">
