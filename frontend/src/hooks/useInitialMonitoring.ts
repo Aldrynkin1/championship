@@ -12,6 +12,8 @@ interface Props {
   setNotice: Dispatch<SetStateAction<Notice | null>>;
   setLoading: Dispatch<SetStateAction<boolean>>;
   draftEdited: MutableRefObject<boolean>;
+  dateFrom: string;
+  dateTo: string;
 }
 
 export function useInitialMonitoring(props: Props) {
@@ -23,12 +25,14 @@ export function useInitialMonitoring(props: Props) {
     setNotice,
     setLoading,
     draftEdited,
+    dateFrom,
+    dateTo,
   } = props;
   useEffect(() => {
     let active = true;
     Promise.all([
-      getAnalysis("Продавец-кассир", "Волгоград"),
-      getVacancies("Продавец-кассир", "Волгоград"),
+      getAnalysis("Продавец-кассир", "Волгоград", dateFrom, dateTo),
+      getVacancies("Продавец-кассир", "Волгоград", dateFrom, dateTo),
     ])
       .then(([analysis, vacancies]) => {
         if (!active) return;
@@ -58,5 +62,7 @@ export function useInitialMonitoring(props: Props) {
     setNotice,
     setLoading,
     draftEdited,
+    dateFrom,
+    dateTo,
   ]);
 }

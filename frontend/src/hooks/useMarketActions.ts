@@ -14,7 +14,12 @@ export function useMarketActions(
 ) {
   const searchMarket = () =>
     perform("hh", async () => {
-      const result = await searchHH(state.position, state.city);
+      const result = await searchHH(
+        state.position,
+        state.city,
+        state.dateFrom,
+        state.dateTo,
+      );
       if (!(await state.refresh(state.position, state.city, true))) return;
       const details = result.warnings.slice(0, 2).join(" · ");
       const warnings = result.warnings.length

@@ -7,9 +7,29 @@ import { useInitialMonitoring } from "./useInitialMonitoring";
 const DEFAULT_POSITION = "Продавец-кассир";
 const DEFAULT_CITY = "Волгоград";
 
+function dateInputValue(value: Date): string {
+  const year = value.getFullYear();
+  const month = String(value.getMonth() + 1).padStart(2, "0");
+  const day = String(value.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function defaultDateRange() {
+  const dateTo = new Date();
+  const dateFrom = new Date(dateTo);
+  dateFrom.setDate(dateFrom.getDate() - 29);
+  return {
+    dateFrom: dateInputValue(dateFrom),
+    dateTo: dateInputValue(dateTo),
+  };
+}
+
 export function useMonitoring() {
+  const [defaultDates] = useState(defaultDateRange);
   const [position, setPosition] = useState(DEFAULT_POSITION);
   const [city, setCity] = useState(DEFAULT_CITY);
+  const [dateFrom, setDateFrom] = useState(defaultDates.dateFrom);
+  const [dateTo, setDateTo] = useState(defaultDates.dateTo);
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [vacancies, setVacancies] = useState<Vacancy[]>([]);
   const [draftText, setDraftText] = useState("");
@@ -21,8 +41,8 @@ export function useMonitoring() {
   const fetchData = useCallback(
     async (nextPosition: string, nextCity: string, resetDraft: boolean) => {
       const [nextAnalysis, nextVacancies] = await Promise.all([
-        getAnalysis(nextPosition, nextCity),
-        getVacancies(nextPosition, nextCity),
+        getAnalysis(nextPosition, nextCity, dateFrom, dateTo),
+        getVacancies(nextPosition, nextCity, dateFrom, dateTo),
       ]);
       setAnalysis(nextAnalysis);
       setVacancies(nextVacancies);
@@ -32,7 +52,7 @@ export function useMonitoring() {
         setDraftDecision(nextAnalysis.draft.decision);
       }
     },
-    [],
+    [dateFrom, dateTo],
   );
 
   const refresh = useCallback(
@@ -72,6 +92,8 @@ export function useMonitoring() {
     setNotice,
     setLoading,
     draftEdited,
+    dateFrom: defaultDates.dateFrom,
+    dateTo: defaultDates.dateTo,
   });
 
   return {
@@ -79,6 +101,10 @@ export function useMonitoring() {
     setPosition,
     city,
     setCity,
+    dateFrom,
+    setDateFrom,
+    dateTo,
+    setDateTo,
     analysis,
     vacancies,
     draftText,

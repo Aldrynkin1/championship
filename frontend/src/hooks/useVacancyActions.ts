@@ -28,6 +28,8 @@ export function useVacancyActions(
       const result = await updateDraft(
         state.position,
         state.city,
+        state.dateFrom,
+        state.dateTo,
         state.draftText,
         decision,
       );

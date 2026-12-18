@@ -15,6 +15,8 @@ export type BusyAction =
 export interface DashboardState {
   position: string;
   city: string;
+  dateFrom: string;
+  dateTo: string;
   draftText: string;
   refresh: (
     position: string,
