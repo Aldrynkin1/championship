@@ -2,7 +2,8 @@ from datetime import date
 
 from .hh_conditions import _conditions
 from .hh_http import HHSourceError, canonical_vacancy_url
-from .hh_salary import _currency_label, _publication_date
+from .hh_salary import _currency_label, _publication_date, _schedule
+from .hh_text import _description_text
 
 
 def _record_from_api_item(item: dict) -> dict:
@@ -31,6 +32,12 @@ def _record_from_api_item(item: dict) -> dict:
     area = item.get("area") or {}
     schedule = item.get("schedule") or {}
     snippet = item.get("snippet") or {}
+    description = item.get("description")
+    description_text = (
+        _description_text(description) if isinstance(description, str) else ""
+    )
+    extracted_schedule = _schedule(description_text, item)
+    schedule_name = schedule.get("name", "") if isinstance(schedule, dict) else ""
     conditions = " ".join(str(value) for value in snippet.values() if isinstance(value, str))
     link, vacancy_id = _canonical_api_link(item.get("alternate_url", ""))
     return {
@@ -41,7 +48,7 @@ def _record_from_api_item(item: dict) -> dict:
         "city": area.get("name", ""),
         "salary_range": salary_range,
         "contract_type": contract_type,
-        "schedule_graph": schedule.get("name", ""),
+        "schedule_graph": extracted_schedule or schedule_name,
         "working_conditions": _conditions(conditions),
         "link": link,
         "fixation_date": date.today().isoformat(),

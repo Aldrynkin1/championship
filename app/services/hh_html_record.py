@@ -4,10 +4,16 @@ from .hh_conditions import _conditions
 from .hh_salary import (
     _publication_date,
     _salary_from_job_posting,
+    _salary_from_text,
     _schedule,
 )
 from .hh_http import HHSourceError
-from .hh_text import _description_text, _html_text, _json_ld_job_posting
+from .hh_text import (
+    _description_text,
+    _html_text,
+    _html_vacancy_facts,
+    _json_ld_job_posting,
+)
 
 
 def _record_from_job_posting(
@@ -25,7 +31,22 @@ def _record_from_job_posting(
     city = address.get("addressLocality", "") if isinstance(address, dict) else ""
     description = job.get("description", "")
     description_text = _description_text(description) if isinstance(description, str) else ""
-    salary_range, contract_type = _salary_from_job_posting(job, _html_text(html))
+    visible_text = _html_text(html)
+    facts = _html_vacancy_facts(html)
+    salary_range, contract_type = _salary_from_job_posting(job, visible_text)
+    if not salary_range:
+        salary_range, contract_type = _salary_from_text(
+            facts.get("vacancy-salary", "")
+        )
+    schedule_text = "\n".join(
+        part
+        for part in (
+            description_text,
+            facts.get("work-schedule-by-days-text", ""),
+            facts.get("working-hours-text", ""),
+        )
+        if part
+    )
     return {
         "id_vacancy": vacancy_id,
         "source": "hh.ru",
@@ -34,7 +55,7 @@ def _record_from_job_posting(
         "city": city.strip(),
         "salary_range": salary_range,
         "contract_type": contract_type,
-        "schedule_graph": _schedule(description_text, job),
+        "schedule_graph": _schedule(schedule_text, job),
         "working_conditions": _conditions(description_text),
         "link": canonical_url,
         "fixation_date": date.today().isoformat(),

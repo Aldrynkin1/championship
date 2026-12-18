@@ -1,6 +1,8 @@
 import re
 from datetime import date
 
+from app.services.salary_parsing import _numbers
+
 
 def _currency_label(currency: object) -> str:
     code = str(currency or "RUB").upper()
@@ -38,6 +40,61 @@ def _salary_from_job_posting(job: dict, visible_text: str) -> tuple[str, str]:
     currency_label = _currency_label(base_salary.get("currency"))
     salary_range = f"{amount} {currency_label}/{unit_label.removeprefix('руб./')}"
     return _salary_basis(salary_range, lower, upper, visible_text)
+
+
+def _salary_from_text(text: str) -> tuple[str, str]:
+    amount_pattern = r"\d(?:[\d \u00a0\u202f.,]*\d)?"
+    match = re.search(
+        rf"(?:(?P<prefix>от|до)\s+)?(?P<lower>{amount_pattern})"
+        rf"(?:\s*(?:-|–|—|до)\s*(?P<upper>{amount_pattern}))?"
+        r"\s*(?P<currency>₽|руб(?:\.|ля|лей)?|RUB|RUR)",
+        text,
+        re.IGNORECASE,
+    )
+    if not match:
+        return "", "unknown"
+    lower_values = _parse_amount(match.group("lower"))
+    upper_values = _parse_amount(match.group("upper")) if match.group("upper") else []
+    if not lower_values or (match.group("upper") and not upper_values):
+        return "", "unknown"
+
+    lower = lower_values[0]
+    upper = upper_values[0] if upper_values else None
+    prefix = (match.group("prefix") or "").casefold()
+    if upper is not None:
+        amount = f"от {_amount_text(lower)} до {_amount_text(upper)}"
+    elif prefix:
+        amount = f"{prefix} {_amount_text(lower)}"
+    else:
+        amount = _amount_text(lower)
+
+    unit_text = text[match.end() :].casefold()
+    unit = "MONTH"
+    for marker, candidate in (
+        ("час", "HOUR"),
+        ("день", "DAY"),
+        ("дня", "DAY"),
+        ("дней", "DAY"),
+        ("недел", "WEEK"),
+        ("год", "YEAR"),
+    ):
+        if marker in unit_text[:50]:
+            unit = candidate
+            break
+    unit_label = {
+        "MONTH": "руб./мес.",
+        "HOUR": "руб./час",
+        "DAY": "руб./день",
+        "WEEK": "руб./неделю",
+        "YEAR": "руб./год",
+    }[unit]
+    currency_label = _currency_label(match.group("currency"))
+    salary_range = f"{amount} {currency_label}/{unit_label.removeprefix('руб./')}"
+    return _salary_basis(salary_range, lower, upper, text)
+
+
+def _parse_amount(value: str) -> list[float]:
+    return _numbers(value)
 
 
 def _salary_basis(
@@ -89,8 +146,22 @@ def _schedule(text: str, job: dict) -> str:
     if isinstance(hours, str) and hours.strip():
         return hours.strip()
     match = re.search(
-        r"(?:график(?: работы)?|режим работы)\s*[—–:-]\s*([^\n.;]{1,120})",
+        r"(?:график(?: работы)?|режим работы)"
+        r"(?:\s*[—–:-]\s*|\s+(?="
+        r"\d{1,2}\s*/\s*\d{1,2}|сменн\w*|гибк\w*|"
+        r"полный\s+день|неполный\s+день|вахт\w*|индивидуальн\w*"
+        r"))([^\n.;]{1,120})",
         text,
         re.IGNORECASE,
     )
-    return match.group(1).strip(" ,") if match else ""
+    schedule = match.group(1).strip(" ,") if match else ""
+    if not schedule:
+        return ""
+    working_hours = re.search(
+        r"рабочие часы\s*[—–:-]\s*(\d+(?:[.,]\d+)?)",
+        text,
+        re.IGNORECASE,
+    )
+    if working_hours and not re.search(r"\d\s*(?:ч\b|час)", schedule, re.IGNORECASE):
+        return f"{schedule}, {working_hours.group(1)} ч/день"
+    return schedule

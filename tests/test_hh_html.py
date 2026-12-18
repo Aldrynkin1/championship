@@ -79,3 +79,36 @@ class HHHtmlRecordTests(unittest.TestCase):
         )
         self.assertEqual(result["contract_type"], "net")
         self.assertIn("на руки", result["salary_range"])
+
+    def test_extracts_schedule_hours_and_salary_from_hh_display_fields(self):
+        job = {
+            "@type": "JobPosting",
+            "title": "Продавец-кассир",
+            "hiringOrganization": {"name": "METRO.Торговые центры"},
+            "jobLocation": {
+                "address": {"addressLocality": "Волгоград"},
+            },
+            "description": "<p>Опыт работы не требуется.</p>",
+        }
+        html = (
+            f'<script type="application/ld+json">{json.dumps(job, ensure_ascii=False)}</script>'
+            '<div data-qa="vacancy-salary">'
+            '<span><data value="52000">52 000 </data><data value="RUB">₽</data>'
+            " за месяц до вычета налогов</span></div>"
+            '<div data-qa="work-schedule-by-days-text">'
+            "<dl><dt>График: </dt><dd><data value=\"5\">5</data>/"
+            '<data value="2">2</data></dd></dl></div>'
+            '<div data-qa="working-hours-text">'
+            "<dl><dt>Рабочие часы: </dt><dd><data value=\"8\">8</data>"
+            "</dd></dl></div>"
+        )
+
+        result = _record_from_html_page(
+            html,
+            "https://volgograd.hh.ru/vacancy/140453367",
+            "140453367",
+        )
+
+        self.assertEqual(result["salary_range"], "52 000 ₽/мес. до вычета налогов")
+        self.assertEqual(result["contract_type"], "gross")
+        self.assertEqual(result["schedule_graph"], "5/2, 8 ч/день")

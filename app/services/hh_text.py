@@ -1,7 +1,7 @@
 import json
 
 from .hh_http import HHSourceError
-from .hh_parsers import _JsonLdParser, _TextParser
+from .hh_parsers import _JsonLdParser, _TextParser, _VacancyFactsParser
 
 
 def _html_text(html: str) -> str:
@@ -18,6 +18,12 @@ def _description_text(description: str) -> str:
         for line in "".join(parser.parts).splitlines()
         if line.strip()
     )
+
+
+def _html_vacancy_facts(html: str) -> dict[str, str]:
+    parser = _VacancyFactsParser()
+    parser.feed(html)
+    return parser.fields
 
 
 def _json_ld_job_posting(html: str) -> dict:

@@ -25,6 +25,46 @@ class _JsonLdParser(HTMLParser):
             self._active = False
 
 
+class _VacancyFactsParser(HTMLParser):
+    _FIELD_KEYS = {
+        "vacancy-salary",
+        "work-schedule-by-days-text",
+        "working-hours-text",
+    }
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.fields: dict[str, str] = {}
+        self._active_field: str | None = None
+        self._depth = 0
+        self._parts: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if self._active_field is None:
+            field = dict(attrs).get("data-qa")
+            if field in self._FIELD_KEYS:
+                self._active_field = field
+                self._depth = 1
+                self._parts = []
+        else:
+            self._depth += 1
+
+    def handle_data(self, data: str) -> None:
+        if self._active_field is not None:
+            self._parts.append(data)
+
+    def handle_endtag(self, tag: str) -> None:
+        if self._active_field is None:
+            return
+        self._depth -= 1
+        if self._depth == 0:
+            value = " ".join("".join(self._parts).split())
+            if value:
+                self.fields.setdefault(self._active_field, value)
+            self._active_field = None
+            self._parts = []
+
+
 class _TextParser(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
