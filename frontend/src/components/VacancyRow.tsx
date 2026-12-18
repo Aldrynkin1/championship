@@ -56,11 +56,14 @@ export function VacancyRow({ vacancy, busy, onDecision }: Props) {
           <summary>Показать график и условия</summary>
           <div>
             <p>
-              <strong>График:</strong> {vacancy.schedule_graph || "не указан"}
+              <strong>График:</strong>{" "}
+              {vacancy.schedule_graph ||
+                "не удалось определить автоматически — проверьте объявление"}
             </p>
             <p>
               <strong>Что предлагает:</strong>{" "}
-              {vacancy.working_conditions || "условия не указаны"}
+              {vacancy.working_conditions ||
+                "не удалось извлечь автоматически — проверьте объявление"}
             </p>
           </div>
         </details>

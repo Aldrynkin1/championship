@@ -8,8 +8,11 @@ interface Props {
 
 export function OfferItem({ vacancy }: Props) {
   const conditions =
-    vacancy.working_conditions || "Условия не указаны в объявлении.";
-  const schedule = vacancy.schedule_graph || "График не указан.";
+    vacancy.working_conditions ||
+    "Условия не удалось извлечь автоматически — проверьте объявление.";
+  const schedule =
+    vacancy.schedule_graph ||
+    "Не удалось определить автоматически — проверьте объявление.";
   return (
     <li className="offer-item">
       <div className="offer-title">
