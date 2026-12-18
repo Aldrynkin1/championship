@@ -7,7 +7,9 @@
       "method": "GET",
       "query": {
         "position": "string, required",
-        "city": "string, required"
+        "city": "string, required",
+        "date_from": "optional inclusive publication date, YYYY-MM-DD",
+        "date_to": "optional inclusive publication date, YYYY-MM-DD"
       },
       "description": "Возвращает точные совпадения должности и города; допускает уточнение города в скобках после должности."
     },
@@ -31,7 +33,8 @@
       "body": {
         "position": "string",
         "city": "string",
-        "limit": "integer, 1..15, default 15"
+        "date_from": "optional inclusive publication date, YYYY-MM-DD",
+        "date_to": "optional inclusive publication date, YYYY-MM-DD"
       },
       "response": {
         "found": "integer",
@@ -39,10 +42,12 @@
         "target_found": "integer",
         "imported": "integer",
         "updated": "integer",
+        "date_from": "string or null",
+        "date_to": "string or null",
         "method": "источник запроса",
         "warnings": "ошибки чтения отдельных объявлений"
       },
-      "description": "Ищет до 15 вакансий по должности и городу и отдельно — объявления работодателя «Кулинария Конфетки-Бараночки». В выборку попадают только совпадения по должности и городу. HH API используется при настройке HH_USER_AGENT; иначе читаются открытые страницы HH."
+      "description": "Ищет все вакансии, доступные на страницах HH, отдельно для рынка и работодателя «Кулинария Конфетки-Бараночки». Необязательные даты фильтруют дату публикации включительно; если даты не заданы, диапазон не ограничен. Вакансии без указанной зарплаты тоже загружаются."
     },
     {
       "path": "/api/vacancies/import",
@@ -75,9 +80,13 @@
       "method": "GET",
       "query": {
         "position": "string, required",
-        "city": "string, required"
+        "city": "string, required",
+        "date_from": "optional inclusive publication date, YYYY-MM-DD",
+        "date_to": "optional inclusive publication date, YYYY-MM-DD"
       },
       "response": {
+        "date_from": "string or null",
+        "date_to": "string or null",
         "target_comparison": {
           "company": "название целевого работодателя",
           "found": "всего вакансий целевого работодателя",
@@ -107,6 +116,8 @@
       "body": {
         "position": "string",
         "city": "string",
+        "date_from": "optional inclusive publication date, YYYY-MM-DD",
+        "date_to": "optional inclusive publication date, YYYY-MM-DD",
         "text": "edited draft",
         "decision": "pending | accepted | rejected"
       }
@@ -116,7 +127,9 @@
       "method": "GET",
       "query": {
         "position": "string, required",
-        "city": "string, required"
+        "city": "string, required",
+        "date_from": "optional inclusive publication date, YYYY-MM-DD",
+        "date_to": "optional inclusive publication date, YYYY-MM-DD"
       },
       "description": "Экспортирует исходные значения, статусы и нормализованные суммы в CSV."
     },
@@ -136,14 +149,16 @@
       "method": "GET",
       "query": {
         "position": "string, required",
-        "city": "string, required"
+        "city": "string, required",
+        "date_from": "optional inclusive publication date, YYYY-MM-DD",
+        "date_to": "optional inclusive publication date, YYYY-MM-DD"
       },
       "description": "Downloads an Excel workbook with the summary and vacancy sheets; source URLs are clickable."
     }
   ],
   "hh": {
     "official_api": "Anonymous search/detail API calls require a descriptive HH_USER_AGENT; this environment returned 403/bad_user_agent responses.",
-    "fallback": "Read public HH search and vacancy pages. Return up to 15 matching vacancies; candidate pages are fetched with at most two concurrent requests. Stop on HTTP 429.",
+    "fallback": "Read public HH search and vacancy pages through all available result pages. Fetch vacancy details with at most two concurrent requests. Stop on HTTP 429.",
     "default_region": {
       "host": "volgograd.hh.ru",
       "area_id": "24"
