@@ -1,3 +1,4 @@
+from datetime import date
 from io import BytesIO
 
 from openpyxl import Workbook
@@ -9,9 +10,14 @@ from app.services.export_data import CSV_HEADERS, export_row
 from app.store import selected_vacancies
 
 
-def build_xlsx(position: str, city: str) -> bytes:
-    vacancies = selected_vacancies(position, city)
-    analysis = build_analysis(position, city)
+def build_xlsx(
+    position: str,
+    city: str,
+    date_from: date | None = None,
+    date_to: date | None = None,
+) -> bytes:
+    vacancies = selected_vacancies(position, city, date_from, date_to)
+    analysis = build_analysis(position, city, date_from, date_to)
     workbook = Workbook()
     summary = workbook.active
     summary.title = "Итоговый отчёт"
@@ -20,6 +26,8 @@ def build_xlsx(position: str, city: str) -> bytes:
     summary_rows = [
         ("Должность", position),
         ("Город", city),
+        ("Дата публикации с", date_from.isoformat() if date_from else ""),
+        ("Дата публикации по", date_to.isoformat() if date_to else ""),
         ("Вакансий в выборке", analysis["total"]),
         ("Учтено в расчёте", analysis["included"]),
         ("Нужна проверка", analysis["requires_review"]),
