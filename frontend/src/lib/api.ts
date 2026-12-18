@@ -23,18 +23,50 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return payload as T;
 }
 
-function query(position: string, city: string): string {
-  return new URLSearchParams({ position, city }).toString();
+function query(
+  position: string,
+  city: string,
+  dateFrom?: string,
+  dateTo?: string,
+): string {
+  const params = new URLSearchParams({ position, city });
+  if (dateFrom) params.set("date_from", dateFrom);
+  if (dateTo) params.set("date_to", dateTo);
+  return params.toString();
 }
 
-export const getAnalysis = (position: string, city: string) =>
-  request<Analysis>(`/api/analysis?${query(position, city)}`);
-export const getVacancies = (position: string, city: string) =>
-  request<Vacancy[]>(`/api/vacancies?${query(position, city)}`);
-export const searchHH = (position: string, city: string) =>
+export const getAnalysis = (
+  position: string,
+  city: string,
+  dateFrom?: string,
+  dateTo?: string,
+) =>
+  request<Analysis>(
+    `/api/analysis?${query(position, city, dateFrom, dateTo)}`,
+  );
+export const getVacancies = (
+  position: string,
+  city: string,
+  dateFrom?: string,
+  dateTo?: string,
+) =>
+  request<Vacancy[]>(
+    `/api/vacancies?${query(position, city, dateFrom, dateTo)}`,
+  );
+export const searchHH = (
+  position: string,
+  city: string,
+  dateFrom?: string,
+  dateTo?: string,
+) =>
   request<SearchResult>("/api/hh/search", {
     method: "POST",
-    body: JSON.stringify({ position, city, limit: 15 }),
+    body: JSON.stringify({
+      position,
+      city,
+      ...(dateFrom ? { date_from: dateFrom } : {}),
+      ...(dateTo ? { date_to: dateTo } : {}),
+    }),
   });
 export const importHHUrl = (url: string) =>
   request<{
@@ -66,14 +98,31 @@ export const updateDecision = (id: string, status: "accepted" | "rejected") =>
 export const updateDraft = (
   position: string,
   city: string,
+  dateFrom: string | undefined,
+  dateTo: string | undefined,
   text: string,
   decision: DraftDecision,
 ) =>
   request<{ decision: DraftDecision }>("/api/draft", {
     method: "PUT",
-    body: JSON.stringify({ position, city, text, decision }),
+    body: JSON.stringify({
+      position,
+      city,
+      ...(dateFrom ? { date_from: dateFrom } : {}),
+      ...(dateTo ? { date_to: dateTo } : {}),
+      text,
+      decision,
+    }),
   });
-export const csvExportUrl = (position: string, city: string) =>
-  `/api/export.csv?${query(position, city)}`;
-export const xlsxExportUrl = (position: string, city: string) =>
-  `/api/export.xlsx?${query(position, city)}`;
+export const csvExportUrl = (
+  position: string,
+  city: string,
+  dateFrom?: string,
+  dateTo?: string,
+) => `/api/export.csv?${query(position, city, dateFrom, dateTo)}`;
+export const xlsxExportUrl = (
+  position: string,
+  city: string,
+  dateFrom?: string,
+  dateTo?: string,
+) => `/api/export.xlsx?${query(position, city, dateFrom, dateTo)}`;

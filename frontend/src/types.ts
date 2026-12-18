@@ -47,6 +47,8 @@ export interface TargetComparison {
 }
 
 export interface Analysis {
+  date_from: string | null;
+  date_to: string | null;
   total: number;
   included: number;
   requires_review: number;
@@ -63,6 +65,8 @@ export interface Analysis {
 }
 
 export interface SearchResult {
+  date_from: string | null;
+  date_to: string | null;
   found: number;
   market_found: number;
   target_found: number;
