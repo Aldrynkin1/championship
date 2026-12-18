@@ -11,6 +11,8 @@ import { csvExportUrl, xlsxExportUrl } from "../lib/api";
 interface Props {
   position: string;
   city: string;
+  dateFrom: string;
+  dateTo: string;
   busy: boolean;
   onImportLink: (url: string) => void;
   onImportCsv: (file: File) => void;
@@ -62,13 +64,23 @@ export function SearchTools(props: Props) {
         </button>
         <a
           className="button button-small"
-          href={xlsxExportUrl(props.position, props.city)}
+          href={xlsxExportUrl(
+            props.position,
+            props.city,
+            props.dateFrom,
+            props.dateTo,
+          )}
         >
           <FileSpreadsheet size={15} /> Экспорт Excel
         </a>
         <a
           className="button button-small"
-          href={csvExportUrl(props.position, props.city)}
+          href={csvExportUrl(
+            props.position,
+            props.city,
+            props.dateFrom,
+            props.dateTo,
+          )}
         >
           <ArrowDownToLine size={15} /> Экспорт CSV
         </a>

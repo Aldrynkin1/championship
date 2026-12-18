@@ -8,7 +8,12 @@
 }
 .search-fields {
   display: grid;
-  grid-template-columns: minmax(180px, 1fr) minmax(140px, 0.7fr) auto auto;
+  grid-template-columns:
+    minmax(180px, 1fr)
+    minmax(140px, 0.7fr)
+    repeat(2, minmax(145px, 0.7fr))
+    auto
+    auto;
   align-items: end;
   gap: 10px;
 }

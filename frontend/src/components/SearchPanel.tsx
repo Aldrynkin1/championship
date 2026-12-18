@@ -4,10 +4,14 @@ import { SearchTools } from "./SearchTools";
 interface Props {
   position: string;
   city: string;
+  dateFrom: string;
+  dateTo: string;
   loading: boolean;
   busy: boolean;
   onPosition: (value: string) => void;
   onCity: (value: string) => void;
+  onDateFrom: (value: string) => void;
+  onDateTo: (value: string) => void;
   onRefresh: () => void;
   onSearch: () => void;
   onImportLink: (url: string) => void;
@@ -19,6 +23,9 @@ interface Props {
 
 export function SearchPanel(props: Props) {
   const disabled = props.loading || props.busy;
+  const invalidDateRange = Boolean(
+    props.dateFrom && props.dateTo && props.dateFrom > props.dateTo,
+  );
   return (
     <section className="search-panel">
       <div className="search-fields">
@@ -36,10 +43,28 @@ export function SearchPanel(props: Props) {
             onChange={(event) => props.onCity(event.target.value)}
           />
         </label>
+        <label>
+          Дата публикации с
+          <input
+            type="date"
+            value={props.dateFrom}
+            max={props.dateTo}
+            onChange={(event) => props.onDateFrom(event.target.value)}
+          />
+        </label>
+        <label>
+          По
+          <input
+            type="date"
+            value={props.dateTo}
+            min={props.dateFrom}
+            onChange={(event) => props.onDateTo(event.target.value)}
+          />
+        </label>
         <button
           className="button button-primary"
           onClick={props.onRefresh}
-          disabled={disabled}
+          disabled={disabled || invalidDateRange}
         >
           <RefreshCw size={16} className={props.loading ? "spin" : ""} />
           Обновить отчёт
@@ -47,7 +72,7 @@ export function SearchPanel(props: Props) {
         <button
           className="button button-outline"
           onClick={props.onSearch}
-          disabled={disabled}
+          disabled={disabled || invalidDateRange}
         >
           <Search size={16} /> Найти на HH
         </button>
@@ -55,6 +80,8 @@ export function SearchPanel(props: Props) {
       <SearchTools
         position={props.position}
         city={props.city}
+        dateFrom={props.dateFrom}
+        dateTo={props.dateTo}
         busy={disabled}
         onImportLink={props.onImportLink}
         onImportCsv={props.onImportCsv}
