@@ -27,7 +27,7 @@ def import_hh_url(request: HHLinkRequest) -> dict:
 def search_hh(request: HHSearchRequest) -> dict:
     try:
         market, method, warnings = search_hh_vacancies(
-            request.position, request.city, request.limit
+            request.position, request.city, request.date_from, request.date_to
         )
         target, target_method, target_warnings = _search_target(request, method)
     except HHSourceError as error:
@@ -40,6 +40,8 @@ def search_hh(request: HHSearchRequest) -> dict:
         "target_found": len(target),
         "imported": imported,
         "updated": updated,
+        "date_from": request.date_from.isoformat() if request.date_from else None,
+        "date_to": request.date_to.isoformat() if request.date_to else None,
         "method": " · ".join(dict.fromkeys((method, target_method))),
         "warnings": warnings + target_warnings,
     }
@@ -50,7 +52,8 @@ def _search_target(request: HHSearchRequest, fallback_method: str) -> tuple[list
         return search_hh_vacancies(
             request.position,
             request.city,
-            request.limit,
+            request.date_from,
+            request.date_to,
             employer_id=TARGET_EMPLOYER_ID,
         )
     except HHSourceError as error:

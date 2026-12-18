@@ -1,3 +1,4 @@
+from datetime import date
 import unittest
 from unittest.mock import patch
 
@@ -25,11 +26,24 @@ class HHSearchRouteTests(unittest.TestCase):
             ],
         ) as search:
             result = main.search_hh(
-                main.HHSearchRequest(position="Продавец-кассир", city="Волгоград")
+                main.HHSearchRequest(
+                    position="Продавец-кассир",
+                    city="Волгоград",
+                    date_from=date(2026, 11, 1),
+                    date_to=date(2026, 11, 30),
+                )
             )
+        self.assertEqual(
+            search.call_args_list[0].args[2:4],
+            (date(2026, 11, 1), date(2026, 11, 30)),
+        )
         self.assertEqual(
             search.call_args_list[1].kwargs["employer_id"],
             main.TARGET_EMPLOYER_ID,
+        )
+        self.assertEqual(
+            search.call_args_list[1].args[2:4],
+            (date(2026, 11, 1), date(2026, 11, 30)),
         )
         self.assertEqual(result["market_found"], 1)
         self.assertEqual(result["target_found"], 1)
