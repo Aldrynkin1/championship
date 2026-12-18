@@ -1,0 +1,798 @@
+ЗАРПЛАТНЫЙ РАДАР — КАРТА ПРОЕКТА И ЛОГИКА РАБОТЫ
+================================================
+
+Для кого этот файл
+-----------------
+Это справочник по текущему коду: что запускает приложение, как данные идут
+между интерфейсом и API, для чего нужны основные файлы и что делают их
+функции. Он описывает поведение реализации, а не обещает точность внешних
+данных. Перед отправкой документа коллегам отправьте его вместе с README.
+
+
+1. Что делает приложение
+-----------------------
+Это локальное веб-приложение для сбора вакансий по должности и городу,
+проверки исходных данных, нормализации зарплат к условной сумме «на руки»
+за месяц и сравнения целевой компании с прочим рынком. Источники:
+
+  - сохранённый снимок вакансий HH.ru;
+  - поиск/импорт вакансий HH.ru;
+  - ручной ввод;
+  - импорт CSV или Excel;
+  - отдельно добавляемые учебные синтетические записи.
+
+Данные текущих запусков и решения хранятся в оперативной памяти Python.
+После перезапуска API импортированные записи, решения и черновики пропадают;
+стартовый снимок снова читается из data/real_hh_snapshot.json. Приложение не
+подключает базу данных. Демо-записи загружаются только по кнопке. Поиск HH
+использует официальный API при заданном HH_USER_AGENT, в противном случае —
+открытые страницы HH; соблюдайте правила и ограничения HH.ru.
+
+Архитектурная цепочка:
+
+  Браузер
+    -> React-компоненты frontend/src
+    -> frontend/src/hooks (состояние и пользовательские действия)
+    -> frontend/src/lib/api.ts (HTTP-запросы /api)
+    -> Vite-прокси на http://127.0.0.1:8000
+    -> FastAPI-маршруты app/routes
+    -> app/services и app/store
+    -> расчёты app/analysis*
+    -> JSON-ответ обратно в интерфейс.
+
+При экспорте API строит CSV или XLSX на сервере. Во время запуска разработки
+Vite обслуживает интерфейс, а Uvicorn обслуживает API. В production API также
+может отдавать собранный frontend/dist.
+
+
+2. Как запустить
+----------------
+Команды выполняются из корня проекта.
+
+Установка один раз:
+
+  python3 -m venv .venv
+  .venv/bin/python -m pip install -r requirements.txt
+  npm install
+  npm --prefix frontend install
+
+Запустить оба процесса одной командой:
+
+  source .venv/bin/activate
+  npm run dev
+
+Затем открыть http://127.0.0.1:5173. Остановить процессы: Ctrl+C.
+
+Запустить вручную в двух терминалах:
+
+Терминал 1 — API:
+
+  source .venv/bin/activate
+  python -m uvicorn main:app --reload --host 127.0.0.1 --port 8000
+
+Терминал 2 — интерфейс:
+
+  npm --prefix frontend run dev -- --host 127.0.0.1
+
+Интерфейс: http://127.0.0.1:5173
+API и Swagger: http://127.0.0.1:8000/docs
+
+Адрес API в proxy задан в frontend/vite.config.ts. Если запущен только
+frontend, интерфейс откроется, но запросы к данным завершатся ошибкой
+соединения, пока API не запущен на порту 8000.
+
+Production-вариант после сборки:
+
+  npm run build
+  source .venv/bin/activate
+  npm start
+
+Открыть http://127.0.0.1:8000. npm start запускает Uvicorn без autoreload;
+папка frontend/dist должна быть предварительно создана сборкой.
+
+Тесты и проверка интерфейса:
+
+  npm test
+  npm run lint
+  npm run build
+
+
+3. Модель вакансии и расчёт
+---------------------------
+Вакансия содержит идентификатор, источник, компанию, должность, город,
+исходный текст зарплаты, тип суммы gross/net/unknown, график, условия,
+ссылку, даты и вычисленные сервером статусы. Источник истины для структуры —
+app/models/vacancy.py; тип для клиентского кода описан в frontend/src/types.ts.
+
+При импорте app/store.prepare_vacancy передаёт исходный текст зарплаты в
+app/services/salary.normalize_salary. Расчёт:
+
+  - диапазон превращается в середину границ;
+  - почасовую сумму умножают на 176 часов/месяц;
+  - сменную и дневную — на 22;
+  - недельную умножают на 52/12;
+  - годовую делят на 12;
+  - если сумма уже «на руки» или явно net — налог не удерживается;
+  - иначе используется допущение удержания 13%;
+  - непонятная сумма и иностранная валюта требуют проверки.
+
+Это упрощённые допущения проекта, не налоговый расчёт. Вакансия включается
+в сводку зарплат, только если и salary_status, и review_status равны accepted.
+Запись с неизвестной зарплатой или без ссылки (кроме synthetic) изначально
+помечается requires_review. Перед принятием менеджер должен исправить
+недостающие данные: endpoint принятия не позволяет принять неподтверждённую
+зарплату или вакансию без источника.
+
+В расчёте для выбранной должности и города синтетические данные исключаются,
+если в выборке существует хотя бы одна несинтетическая запись. Средняя рынка
+не включает вакансии целевой компании «Кулинария Конфетки-Бараночки».
+
+
+4. Файлы корня и документация
+-----------------------------
+
+README.md
+  Быстрая установка, запуск, использование, настройка HH, расчётные допущения,
+  production и API. Здесь описан запуск frontend и backend отдельно.
+
+docs/API_GUIDE.txt
+  Отдельная практическая инструкция по всем HTTP-endpoint: адреса, тела
+  запросов, curl-примеры, ответы и разбор ошибок, включая HTTP 422.
+
+docs/PROJECT_GUIDE.txt
+  Этот файл: архитектура, ответственность файлов, функции и связи компонентов.
+
+docs/api_contract_for_frontend.json
+  Машиночитаемое описание URL API, тел запросов и ответов. Полезно как справка
+  для клиента; реальные маршруты и схемы задаются в app/routes и моделях.
+
+docs/extracted_vacancy_data.json
+  Пример извлечённых текстовых сведений об одной вакансии. Не загружается
+  автоматически в store и не является исходным снимком. Исходный снимок —
+  data/real_hh_snapshot.json.
+
+docs/vacancy_extraction_prompt.txt
+  Шаблон-подсказка с форматом извлечения полей из текста вакансии. В текущем
+  коде внешняя LLM не вызывается, этот файл сам по себе нигде не исполняется.
+
+main.py
+  Точка входа FastAPI. lifespan() при старте загружает исходный снимок через
+  load_initial(). Создаёт приложение, подключает API-маршруты, публикует
+  статику /assets и frontend/dist. index() возвращает собранный index.html;
+  если сборки нет, отвечает 503 с подсказкой выполнить frontend build.
+
+requirements.txt
+  Python-зависимости API: FastAPI, Uvicorn, Pydantic, openpyxl и
+  python-multipart для загрузки Excel.
+
+.gitignore
+  Исключает виртуальные окружения, кэши Python, node_modules, собранный
+  frontend/dist, локальные .env и логи из Git.
+
+package.json
+  Корневые npm-команды. dev запускает Uvicorn и Vite вместе через
+  concurrently; build/lint/format делегируют frontend; start запускает
+  Uvicorn на порту 8000; test запускает Python unittest.
+
+__init__.py
+  Маркер пакета корня Python; отдельной прикладной логики нет.
+
+5. Backend: конфигурация, модели, состояние и аналитика
+------------------------------------------------------
+
+app/config.py
+  BASE_DIR вычисляет корень репозитория относительно файла; DEMO_FILE и
+  SNAPSHOT_FILE указывают на JSON-данные; FRONTEND_DIST — на собранный UI;
+  TARGET_EMPLOYER_ID и TARGET_EMPLOYER_NAME задают целевую компанию.
+
+app/api_models.py
+  Pydantic-модели HTTP-запросов:
+  ImportRequest содержит список вакансий для JSON-импорта;
+  HHLinkRequest — ссылку для импорта;
+  HHSearchRequest — должность, город и лимит 1..15;
+  DecisionRequest — решение accepted/rejected;
+  DraftRequest — текст и статус черновика.
+
+app/models/vacancy.py
+  VacancyCreate — валидируемая форма входной вакансии. Pydantic задаёт
+  значения по умолчанию, ограничивает источник и тип суммы, генерирует ID и
+  дату фиксации при необходимости. validate_link() запрещает непустые ссылки,
+  не начинающиеся с http:// или https://.
+
+app/store.py
+  Хранит vacancies и drafts в словарях процесса.
+  DuplicateVacancyError сообщает о повторных ID.
+  import_vacancy_records() проверяет ID во входном пакете и в store,
+  нормализует каждую запись и добавляет её.
+  prepare_vacancy() превращает Pydantic-модель в словарь, рассчитывает
+  зарплату и начальный статус проверки, отдельно помечает отсутствие ссылки.
+  load_demo() добавляет JSON-демо-записи, не перезаписывая уже существующие.
+  load_initial() очищает оперативное состояние и заново загружает снимок.
+  _read_records() читает JSON-файл в UTF-8.
+  selected_vacancies() выбирает записи с подходящей должностью и точным
+  совпадением города без учёта регистра.
+  record_hh_vacancy() валидирует и сохраняет запись HH, обновляет повторно
+  найденную вакансию, а ранее отклонённую оставляет отклонённой.
+
+app/analysis.py
+  build_analysis() — координатор сводки для должности и города. Получает
+  записи из store, отбирает строки для анализа и принятые вакансии, строит
+  сводную статистику и сравнение, генерирует текст вывода и возвращает
+  единый объект API вместе с допущениями расчёта.
+
+app/analysis_metrics.py
+  relevant_rows() исключает synthetic, если есть реальные записи.
+  accepted_rows() оставляет записи с принятой зарплатой и принятым решением.
+  salary_summary() вычисляет среднюю, медианную, минимум и максимум,
+  распределение по вакансиям и частоты условий.
+  condition_counts() нормализует пробелы и регистр, считает условие максимум
+  один раз в каждой вакансии и сохраняет более читабельный регистр метки.
+
+app/analysis_comparison.py
+  is_target_employer() узнаёт целевую компанию по нормализованному названию.
+  build_target_comparison() считает отдельно целевую компанию и прочих
+  работодателей, разницу в рублях и процентах, выбирает самое позднее
+  объявление-ориентир.
+  _average() считает округлённую среднюю по группе.
+  _difference() возвращает разницу только если обе средние известны.
+  _difference_percent() считает модуль разницы относительно рынка и
+  возвращает знак направления; при нулевом/неизвестном рынке возвращает None.
+
+app/analysis_draft.py
+  build_draft() формирует начальный вывод; при отсутствии принятых зарплат
+  объясняет, что данных пока недостаточно.
+  _salary_conclusion() формирует среднее, медиану и диапазон для выборки.
+  _synthetic_note() предупреждает о синтетических строках или их исключении.
+  _comparison_conclusion() добавляет текст сравнения с целевой компанией,
+  либо сообщает, почему сравнение пока невозможно.
+
+app/analysis_numbers.py
+  format_rubles() форматирует число с пробелами между тысячами.
+  round_half_up() округляет положительное значение до целого по правилу
+  половины вверх, используется для денежных расчётов.
+
+
+6. Backend: HTTP-маршруты
+-------------------------
+
+app/routes/__init__.py
+  Собирает APIRouter и подключает маршруты вакансий, HH, аналитики, экспорта и
+  Excel. main.py подключает этот общий router.
+
+app/routes/vacancies.py
+  GET /api/vacancies — получить подходящие записи.
+  POST /api/vacancies/import — импорт JSON-списка, ошибки повторных ID
+  преобразуются в HTTP 409.
+  POST /api/demo/load — добавить учебные записи.
+  PATCH /api/vacancies/{id}/decision — принять или отклонить запись, проверяет
+  существование и возможность принятия.
+  _can_accept() требует уже принятую зарплату и ссылку; synthetic может быть
+  без ссылки.
+
+app/routes/hh.py
+  POST /api/hh/import-url — получить запись по URL HH, сохранить и сообщить,
+  была ли она новой или обновлённой.
+  POST /api/hh/search — выполнить поиск рынка и отдельный поиск целевой
+  компании, объединить записи, сохранить их, вернуть статистику и warnings.
+  _search_target() ищет компанию по employer ID; при проблеме добавляет
+  предупреждение, но не скрывает HTTP 429.
+  _merge_records() объединяет результаты по ID вакансии.
+  _save_records() сохраняет каждый результат и считает новые/обновлённые.
+  _raise_hh_error() переводит ошибку внешнего источника в подходящий HTTP-код.
+
+app/routes/analysis.py
+  GET /api/analysis вызывает build_analysis() для должности и города.
+  PUT /api/draft сохраняет пользовательский текст и решение в оперативном
+  хранилище по ключу (должность, город).
+
+app/routes/export.py
+  GET /api/export.csv формирует CSV со столбцами export_data, добавляет BOM
+  для совместимости русских символов с электронными таблицами и отдаёт файл.
+
+app/routes/xlsx.py
+  GET /api/export.xlsx создаёт XLSX и задаёт MIME type/имя скачивания.
+  POST /api/vacancies/import-xlsx проверяет расширение и лимит 10 МБ,
+  разбирает книгу, валидирует строки, добавляет их в store и конвертирует
+  понятные ошибки в HTTP 4xx.
+
+
+7. Backend: сервисы зарплаты и экспорта
+---------------------------------------
+
+app/services/salary.py
+  normalize_salary() разбирает исходную зарплату, определяет валюту, границы
+  суммы, период выплаты и приблизительную сумму net/month. Не распознанные
+  суммы и валюты кроме рублей возвращаются со статусом requires_review.
+  _round_half_up() округляет нормализованную сумму вверх на половине.
+  Константы содержат ставку 13% и допущения о количестве рабочих часов,
+  смен, дней, недель и месяцев.
+
+app/services/salary_parsing.py
+  _numbers() выделяет числа из разных форматов разделителей тысяч/десятичной
+  части и возвращает положительные числовые значения.
+  _foreign_currency() распознаёт символы и буквенные коды валюты, игнорируя
+  слова, которые ошибочно похожи на код валюты.
+
+app/services/export_data.py
+  CSV_HEADERS — единый порядок столбцов CSV/XLSX.
+  export_row() переводит словарь вакансии в строку для выгрузки и заменяет
+  synthetic на понятную подпись «Синтетические данные».
+
+app/services/xlsx_export.py
+  build_xlsx() строит книгу с итоговым отчётом и отдельным листом вакансий,
+  добавляет автофильтр, форматирование и кликабельные ссылки.
+  _style_sheet() закрепляет строку заголовков, включает фильтр, скрывает
+  сетку, оформляет шапку и подбирает ширину колонок.
+
+app/services/xlsx_columns.py
+  HEADER_FIELDS сопоставляет русские и английские заголовки полям модели.
+  header_columns() нормализует заголовки листа и возвращает индексы нужных
+  колонок.
+
+app/services/xlsx_import.py
+  read_xlsx_vacancies() сначала проверяет ZIP-контейнер, открывает книгу
+  read-only, делегирует разбор строк и гарантированно закрывает книгу.
+  _validate_archive() проверяет структуру XLSX, число файлов и общий размер
+  распакованных данных, чтобы отвергать некорректные/чрезмерные архивы.
+
+app/services/xlsx_import_rows.py
+  read_workbook() ищет лист с заголовками «Должность» и «Город».
+  _read_rows() превращает каждую непустую строку в VacancyCreate, назначает
+  ID и значения по умолчанию, нормализует даты/источник/тип суммы и включает
+  номер строки в ошибку валидации.
+
+app/services/xlsx_import_values.py
+  cell_text() превращает содержимое ячейки в строку, корректно сериализует
+  даты.
+  date_text() приводит поддерживаемые форматы дат к ISO YYYY-MM-DD.
+  source_value() переводит русские/английские подписи в допустимый source.
+  contract_type_value() переводит подпись «на руки»/«до вычета» в net/gross.
+  Неизвестные значения явно вызывают ошибку с номером строки.
+
+
+8. Backend: поиск и чтение HH.ru
+--------------------------------
+
+app/services/hh.py
+  Фасад сервиса: экспортирует публичные функции, тип ошибки и лимит;
+  внутренние части поиска, HTTP и парсинга разделены по файлам.
+
+app/services/hh_http.py
+  HHSourceError передаёт понятное сообщение и при наличии HTTP-код.
+  _is_hh_host() проверяет, что hostname действительно поддомен hh.ru.
+  _HHRedirectHandler.redirect_request() разрешает редиректы только на HTTPS
+  домены HH.
+  _request() выполняет ограниченный по времени/размеру HTTP-запрос с
+  User-Agent и переводит сетевые/HTTP ошибки в HHSourceError.
+  _api_is_configured() проверяет наличие HH_USER_AGENT.
+  _vacancy_api_url() строит URL details endpoint официального API.
+  canonical_vacancy_url() принимает только HTTPS URL вакансии HH, извлекает
+  ID, удаляет tracking query/fragment и возвращает каноническую ссылку.
+
+app/services/hh_search.py
+  search_hh_vacancies() выбирает официальный API или публичные HTML-страницы,
+  проверяет ответы и фильтрует вакансии по должности и городу.
+  _validate_search() проверяет лимит и непустые параметры.
+  _area_id() берёт HH_AREA_ID или использует Волгоград area 24; неизвестный
+  город требует настройки.
+  _filter_records() оставляет подходящие вакансии в ответе API.
+  _fetch_search_results() ограниченно параллельно загружает страницы
+  найденных кандидатов, собирает совпадения и предупреждения.
+  _submit_candidate_pages() отправляет загрузку страниц в ThreadPoolExecutor.
+
+app/services/hh_search_pages.py
+  position_matches() принимает точное название должности и ограниченные
+  уточнения после него, не смешивая произвольные похожие должности.
+  _search_page() строит URL страницы поиска и запускает HTML-парсер результатов.
+  _canonical_results() фильтрует ссылки по названию, канонизирует их,
+  удаляет дубликаты и ограничивает количество.
+  _search_candidates() получает до трёх страниц результатов с ограниченным
+  overfetch, чтобы после проверки деталей осталось достаточно совпадений.
+  city_matches() сопоставляет город точно или с уточнением после запятой.
+
+app/services/hh_api.py
+  _api_vacancy() загружает одну вакансию по ID и преобразует JSON в запись.
+  _search_api() вызывает endpoint поиска API, при необходимости добавляет
+  employer_id и переводит каждый item в запись.
+  _decode_json() разбирает JSON и сообщает о неправильном формате.
+
+app/services/hh_api_record.py
+  _record_from_api_item() преобразует API-поля HH в схему приложения:
+  компания, должность, город, зарплата, график, условия и даты.
+  _amount_text() форматирует число с разделителями тысяч.
+  _contract_type() превращает gross=true/false/отсутствие значения в
+  gross/net/unknown.
+  _canonical_api_link() проверяет ссылку HH и извлекает ID.
+
+app/services/hh_fetch.py
+  fetch_hh_vacancy() канонизирует URL и пробует официальный API; при
+  поддерживаемых отказах API переключается на публичную страницу.
+  _fetch_public_vacancy_page() загружает HTML, извлекает структурированные
+  поля и отклоняет запись, если город не найден.
+
+app/services/hh_html_record.py
+  _record_from_job_posting() преобразует объект Schema.org JobPosting в
+  запись приложения; зарплату, график, условия и даты делегирует помощникам.
+  _record_from_html_page() находит JobPosting в HTML и передаёт его для
+  преобразования.
+
+app/services/hh_text.py
+  _html_text() очищает HTML до одной строки текста.
+  _description_text() очищает HTML описания, сохраняя разделение строк.
+  _json_ld_job_posting() читает JSON-LD script blocks, находит объект
+  JobPosting и сообщает об отсутствии пригодных структурированных данных.
+
+app/services/hh_parsers.py
+  _JsonLdParser — HTMLParser, собирающий содержимое script
+  application/ld+json; методы handle_starttag/handle_data/handle_endtag
+  начинают/собирают/закрывают JSON-LD блок.
+  _TextParser — удаляет script/style/svg и aria-hidden содержимое,
+  добавляет разделители абзацев. Его handle_starttag, handle_endtag и
+  handle_data поддерживают стек пропускаемых тегов и накапливают текст.
+  _SearchResultsParser — извлекает только ссылки, отмеченные HH как
+  заголовки вакансии. handle_starttag начинает сбор ссылки, handle_data
+  собирает название, handle_endtag добавляет пару URL/название в items.
+
+app/services/hh_salary.py
+  _currency_label() переводит RUB/RUR в символ рубля, оставляет иные коды.
+  _amount_text() форматирует сумму.
+  _salary_from_job_posting() разбирает Schema.org baseSalary и возвращает
+  исходный диапазон с единицей и классификацию налогообложения.
+  _salary_basis() ищет рядом с суммой слова «на руки»/«до вычета».
+  _amount_positions() находит текстовые позиции чисел для такого поиска.
+  _publication_date() безопасно разбирает дату публикации в ISO.
+  _schedule() берёт workHours или ищет график в тексте описания.
+
+app/services/hh_conditions.py
+  CONDITION_TERMS содержит распознаваемые маркеры льгот/условий.
+  _conditions() находит эти слова в описании и выдаёт унифицированные метки
+  через запятую. Это распознавание по фиксированным правилам, а не полное
+  семантическое извлечение текста.
+
+app/services/__init__.py
+  Пустой инициализатор Python-пакета сервисов.
+
+
+9. Frontend: точка входа, типы и HTTP-клиент
+--------------------------------------------
+
+frontend/package.json
+  Зависимости React, TypeScript, Vite, иконок lucide-react и инструменты
+  сборки/линтинга/форматирования.
+
+frontend/index.html
+  HTML-оболочка Vite: задаёт язык, метаданные, root-контейнер и подключает
+  frontend/src/main.tsx.
+
+frontend/vite.config.ts
+  Подключает React-плагин, проксирует /api и /docs на порт 8000 и собирает
+  production-выход в frontend/dist.
+
+frontend/tsconfig.json
+  Общий TypeScript project, соединяет конфигурацию приложения и Vite.
+  tsconfig.app.json проверяет src, JSX и браузерные типы; tsconfig.node.json
+  проверяет vite.config.ts и Node-типы. noEmit означает, что TypeScript
+  проверяет проект, а бандл делает Vite.
+
+frontend/src/main.tsx
+  Монтирует React-приложение в #root, включая StrictMode, и подключает
+  главный CSS.
+
+frontend/src/App.tsx
+  App() — корневой экран. Подключает состояние useMonitoring и команды
+  useDashboardActions, затем раскладывает поиск, уведомления, метрики,
+  сравнение, диаграмму, предложения компаний, список вакансий и формы.
+
+frontend/src/types.ts
+  Общие интерфейсы данных: Source, ContractType, ReviewStatus, DraftDecision,
+  Vacancy, VacancyInput, TargetComparison, Analysis, SearchResult и Notice.
+  Это договор между API-клиентом и React-компонентами на уровне TypeScript.
+
+frontend/src/lib/api.ts
+  request<T>() делает fetch, добавляет JSON Content-Type, разбирает ответы,
+  превращает неуспешный HTTP-ответ в Error.
+  query() кодирует position/city для URL.
+  getAnalysis()/getVacancies() загружают отчёт/вакансии.
+  searchHH()/importHHUrl() запускают поиск и импорт HH.
+  loadDemo()/importVacancies()/importXlsx() выполняют загрузки данных.
+  updateDecision()/updateDraft() сохраняют решение по вакансии и черновик.
+  csvExportUrl()/xlsxExportUrl() формируют адреса скачивания отчётов.
+
+frontend/src/lib/format.ts
+  formatMoney() форматирует рубли для интерфейса.
+  isTargetEmployer() распознаёт целевую компанию для визуального бейджа.
+  errorMessage() получает понятный текст из Error или возвращает общий текст.
+
+frontend/src/lib/csvRows.ts
+  parseRows() самостоятельно разбирает строки CSV, учитывая кавычки,
+  удвоенные кавычки, переносы строк в ячейках и разделитель comma/semicolon.
+
+frontend/src/lib/csv.ts
+  aliases сопоставляет варианты названий заголовков с полями вакансии.
+  sourceValue() нормализует источник из CSV.
+  contractValue() принимает gross/net или отмечает unknown.
+  parseVacancies() вызывает parseRows(), проверяет заголовки/должность/город
+  и создаёт входные объекты вакансий.
+
+
+10. Frontend: hooks — состояние и действия
+------------------------------------------
+
+frontend/src/hooks/useMonitoring.ts
+  useMonitoring() содержит состояние должности/города, данных аналитики,
+  вакансий, текста и статуса черновика, уведомления и загрузки.
+  fetchData() параллельно получает анализ и список вакансий; при необходимости
+  сбрасывает локально редактировавшийся черновик на серверную версию.
+  refresh() проверяет параметры, обновляет экран и переводит ошибки в notice.
+  editDraft() помечает черновик изменённым и обновляет его текст.
+  useInitialMonitoring() загружает начальное состояние при первом рендере.
+  Возвращённые значения и setters используются App и action hooks.
+
+frontend/src/hooks/useInitialMonitoring.ts
+  useInitialMonitoring() при монтировании запрашивает стартовый анализ и
+  вакансии для продавца-кассира в Волгограде, не перезаписывает уже изменённый
+  текст черновика, сообщает об ошибках и выключает индикатор загрузки.
+  Флаг active не даёт обновить состояние после размонтирования.
+
+frontend/src/hooks/actionTypes.ts
+  BusyAction — список операций, которые могут блокировать кнопки.
+  DashboardState — минимальная часть состояния, нужная действиям.
+  PerformAction — тип оболочки для асинхронного действия.
+  AddVacancy — тип callback добавления вакансии.
+
+frontend/src/hooks/useActionRunner.ts
+  useActionRunner() реализует общий perform(action, work): устанавливает busy,
+  запускает операцию, показывает ошибку и всегда очищает busy в finally.
+
+frontend/src/hooks/useDashboardActions.ts
+  useDashboardActions() соединяет общий runner, действия рынка и операции над
+  вакансиями, возвращая App единый набор callback-функций.
+
+frontend/src/hooks/useMarketActions.ts
+  useMarketActions() строит обработчики внешнего поиска/импорта.
+  searchMarket() ищет вакансии HH, обновляет данные и показывает счётчики/
+  предупреждения.
+  importLink() импортирует конкретную ссылку HH, затем обновляет экран.
+  loadSample() добавляет учебные данные.
+  importCsv() разбирает CSV на клиенте, отправляет записи API и обновляет отчёт.
+  importExcel() отправляет файл XLSX серверу.
+  invalidFile() показывает уведомление о неподдерживаемом формате.
+  Все сетевые действия запускаются через общий perform.
+
+frontend/src/hooks/useVacancyActions.ts
+  useVacancyActions() создаёт операции управления данными.
+  addVacancy() назначает локальный ID, импортирует одну ручную запись и
+  перезагружает экран.
+  decide() отправляет accepted/rejected и обновляет выборку.
+  saveDraft() сохраняет текст и статус черновика и показывает результат.
+
+
+11. Frontend: компоненты экрана
+-------------------------------
+
+frontend/src/components/TopBar.tsx
+  TopBar() показывает название продукта, индикатор открытых данных и переход
+  к Swagger.
+
+frontend/src/components/SearchPanel.tsx
+  SearchPanel() показывает поля должности/города, кнопку обновления сводки,
+  кнопку поиска HH и встраивает SearchTools. Отключает действия при загрузке.
+
+frontend/src/components/SearchTools.tsx
+  SearchTools() управляет URL HH и скрытым input файла, выбирает CSV/XLSX по
+  расширению, показывает кнопки импорта/демо/экспорта.
+
+frontend/src/components/NoticeBanner.tsx
+  NoticeBanner() показывает success/error уведомление или ничего, если notice
+  отсутствует; кнопка закрытия вызывает переданный callback.
+
+frontend/src/components/MetricCards.tsx
+  MetricCards() превращает среднюю, медиану, учтённые и требующие проверки
+  вакансии в карточки сводки.
+
+frontend/src/components/TargetComparison.tsx
+  TargetComparison() показывает разницу целевой компании и рынка, направление,
+  количество объявлений и ссылку-ориентир, если данные доступны.
+
+frontend/src/components/SalaryChart.tsx
+  SalaryChart() сортирует проверенные зарплаты по убыванию и рисует простые
+  полосы относительно максимальной суммы. Это визуализация, не отдельный
+  графический пакет.
+
+frontend/src/components/CompanyOffers.tsx
+  groupByCompany() группирует вакансии по имени компании и сортирует группы.
+  CompanyOffers() объединяет раздел по условиям и раскрывающиеся предложения
+  по компаниям через ConditionOffers и OfferItem.
+
+frontend/src/components/ConditionOffers.tsx
+  normalizeCondition() унифицирует пробелы и регистр имени условия.
+  vacanciesForCondition() ищет только принятые вакансии с таким условием.
+  ConditionOffers() показывает сводные условия и раскрывает список
+  соответствующих вакансий со ссылками.
+
+frontend/src/components/OfferItem.tsx
+  OfferItem() показывает подробности одной вакансии для списка предложений:
+  должность, город, исходную/нормализованную зарплату, график и источник.
+
+frontend/src/components/VacancyTable.tsx
+  VacancyTable() показывает список вакансий в таблице или пустое состояние;
+  для каждой строки делегирует отображение VacancyRow.
+
+frontend/src/components/VacancyRow.tsx
+  VacancyRow() показывает компанию, источник, ссылку, исходную и нормализованную
+  зарплату, заметки, график/условия и статус проверки. Кнопка меняет решение;
+  если запись требует данных, принять её из интерфейса нельзя.
+
+frontend/src/components/ManualVacancyForm.tsx
+  ManualVacancyForm() показывает форму ручного ввода.
+  submit() отменяет стандартную отправку браузера, собирает FormData,
+  преобразует значения к VacancyInput и вызывает onAdd.
+
+frontend/src/components/ConclusionEditor.tsx
+  ConclusionEditor() показывает изменяемый черновик, статус решения,
+  действия принять/отклонить и блок ReportSources.
+
+frontend/src/components/ReportSources.tsx
+  ReportSources() показывает источники, включённые в список отчёта, и
+  кликабельные исходные URL либо отметку об отсутствии ссылки.
+
+
+12. CSS, статические файлы и данные
+----------------------------------
+
+frontend/src/styles/index.css
+  Главная таблица стилей: импортирует остальные CSS-модули в порядке
+  базовых стилей, шапки, поиска, карточек, таблицы и адаптивной версии.
+
+frontend/src/styles/base.css
+  Общие CSS-переменные, сброс стилей, фон, типографика и базовая раскладка.
+frontend/src/styles/topbar.css
+  Верхняя навигационная полоса и элементы бренда.
+frontend/src/styles/search.css
+  Поля поиска и основные кнопки.
+frontend/src/styles/search-tools.css
+  Импорт ссылок/файлов, действия и экспортные кнопки.
+frontend/src/styles/feedback.css
+  Сообщения, предупреждения и состояния обратной связи.
+frontend/src/styles/metrics.css
+  Сетка и визуальный стиль карточек метрик.
+frontend/src/styles/target.css
+  Карточка сравнения целевой компании и рынка.
+frontend/src/styles/panels.css
+  Общие панели, заголовки и сетки разделов.
+frontend/src/styles/offers.css
+  Предложения и группировка вакансий по компаниям.
+frontend/src/styles/condition-offers.css
+  Список условий и раскрывающиеся вакансии.
+frontend/src/styles/vacancy-details.css
+  Разворачиваемые сведения о графике/условиях.
+frontend/src/styles/report-sources.css
+  Список ссылок-источников.
+frontend/src/styles/table.css
+  Таблица вакансий и прокрутка таблицы.
+frontend/src/styles/vacancy-rows.css
+  Статусы, детали и элементы строк вакансий.
+frontend/src/styles/forms.css
+  Ручная форма и поля ввода.
+frontend/src/styles/responsive.css
+  Адаптация раскладки к узким экранам.
+
+frontend/public/favicon.svg
+  Иконка вкладки браузера.
+frontend/public/icons.svg
+  Набор SVG symbol-иконок; основной интерфейс использует lucide-react.
+frontend/src/assets/hero.png
+  Растровый ресурс интерфейса; проверяйте импорты перед удалением.
+frontend/src/assets/react.svg и vite.svg
+  Статические SVG-ресурсы шаблона/фронтенда; отдельной бизнес-логики нет.
+
+data/real_hh_snapshot.json
+  Стартовый сохранённый набор реальных записей; загружается при запуске API.
+data/demo_vacancies.json
+  Синтетические примеры; добавляются по запросу, а не при каждом запуске.
+
+
+13. Тесты
+---------
+Тесты — исполняемая документация ключевых правил; запуск: npm test.
+
+tests/test_analysis.py:
+  test_condition_counts_merge_case_variants_per_vacancy() — слияние вариантов
+  регистра и отсутствие повторного подсчёта условия в одной вакансии;
+  test_exact_position_and_city_filter_keeps_unrelated_rows_out() — фильтр по
+  должности и городу;
+  test_synthetic_rows_are_excluded_when_real_records_exist() — приоритет
+  реальных записей над synthetic;
+  test_real_vacancy_without_source_link_requires_review() — статус проверки
+  вакансии без ссылки;
+  test_startup_snapshot_has_market_and_target_companies() — состав стартового
+  снимка по группам компаний.
+tests/test_target_comparison.py:
+  test_target_average_is_compared_only_with_other_employers() — целевая
+  компания сравнивается только с остальным рынком.
+tests/test_salary.py:
+  test_gross_monthly_salary_is_converted_to_take_home() — удержание для gross;
+  test_net_range_uses_midpoint_without_another_tax_deduction() — середина net
+  диапазона без повторного налога;
+  test_hourly_and_shift_rates_use_documented_monthly_assumptions() — почасовая
+  и сменная конвертация;
+  test_daily_weekly_and_yearly_rates_convert_to_monthly() — дневная,
+  недельная и годовая конвертация;
+  test_non_ruble_currencies_require_manual_review() — ручная проверка
+  иностранной валюты;
+  test_undisclosed_salary_is_never_imputed() — отсутствие выдуманной суммы;
+  test_salary_without_explicit_tax_basis_is_flagged_as_an_assumption() —
+  допущение о налоговом типе;
+  test_dot_and_comma_grouping_are_parsed_as_thousands() — чтение разделителей.
+tests/test_hh.py:
+  test_rur_api_currency_is_rendered_as_rubles() — подпись валюты RUR;
+  test_canonical_url_removes_tracking_query() — удаление query-параметров;
+  test_external_url_is_rejected() — отказ от URL вне домена HH;
+  test_position_match_accepts_location_suffix_only() — допустимый суффикс
+  должности;
+  test_search_limit_is_capped_at_fifteen() — граница лимита поиска.
+tests/test_hh_html.py:
+  test_rur_structured_salary_is_rendered_as_rubles() — структурированная
+  зарплата RUR;
+  test_structured_vacancy_data_extracts_fields() — извлечение данных вакансии;
+  test_salary_basis_uses_label_near_amount() — выбор подписи gross/net рядом
+  с нужной суммой.
+tests/test_hh_search.py:
+  test_parser_only_uses_vacancy_title_links() — извлекаются ссылки заголовков;
+  test_search_candidates_collect_multiple_pages_with_bounded_overfetch() —
+  сбор нескольких страниц с ограниченным overfetch.
+tests/test_hh_search_route.py:
+  test_hh_search_fetches_target_employer_separately() — отдельный поиск
+  целевого работодателя.
+tests/test_xlsx.py:
+  test_exported_report_can_be_imported_without_losing_vacancy_links() —
+  экспортированные данные импортируются с исходными ссылками;
+  test_import_normalizes_source_type_and_russian_dates() — нормализация
+  источника и русских дат;
+  test_import_allows_blank_optional_dates() — пустые необязательные даты;
+  test_invalid_workbook_returns_a_clear_error() — понятная ошибка книги.
+
+
+14. Словарь имён
+----------------
+API — программный HTTP-интерфейс между браузером и Python-сервером.
+FastAPI — Python-фреймворк, задающий маршруты и проверяющий запросы.
+Uvicorn — ASGI-сервер, который запускает FastAPI-приложение.
+React — библиотека UI; компонент — функция, возвращающая часть интерфейса.
+Hook (use...) — функция React для состояния, эффектов или повторно
+используемого поведения компонента.
+Vite — dev-сервер и сборщик frontend; proxy перенаправляет API-запросы.
+Pydantic — проверка и сериализация Python-структур данных.
+HH — HeadHunter; hh.ru API/страницы используются как внешний источник.
+CSV — текстовая таблица с разделителями; XLSX — формат книги Excel.
+gross — исходная сумма до налога; net — сумма «на руки».
+synthetic — учебная искусственная запись, не рыночное наблюдение.
+salary_status — проверена ли и распознана ли зарплата.
+review_status — решение по пригодности вакансии в отчёте.
+draft — редактируемый текстовый вывод, который API временно хранит в памяти.
+area_id — внутренний идентификатор региона в поиске HH.
+employer_id — идентификатор работодателя в HH, используется для отдельного
+поиска целевой компании.
+
+Имена вида _helper() в Python означают внутреннюю функцию модуля; подчёркивание
+не делает её магической — это соглашение, что её не предполагается вызывать
+как публичный API. Имена компонентов в PascalCase (например App, VacancyRow),
+обычные переменные и функции в camelCase (например fetchData) следуют
+принятым стилям React/TypeScript. Имена CSS-файлов описывают визуальную
+область, для которой предназначены правила.
+
+
+15. Где искать изменение
+------------------------
+  Новое поле/валидация вакансии: app/models/vacancy.py, затем
+  frontend/src/types.ts и соответствующий импорт/экспорт.
+  Новый URL API: app/routes, подключение в app/routes/__init__.py, клиент —
+  frontend/src/lib/api.ts.
+  Формула зарплаты: app/services/salary.py и tests/test_salary.py.
+  Аналитика и сравнение: app/analysis*.py и tests/test_analysis.py /
+  tests/test_target_comparison.py.
+  Поиск HH: app/services/hh*.py, endpoint в app/routes/hh.py.
+  Импорт/экспорт Excel: app/services/xlsx_*.py и app/routes/xlsx.py.
+  Состояние/действия интерфейса: frontend/src/hooks.
+  Внешний вид: frontend/src/components и frontend/src/styles.
+

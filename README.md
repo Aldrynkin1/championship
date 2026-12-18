@@ -82,7 +82,22 @@ npm --prefix frontend run dev -- --host 127.0.0.1
 запускает оба процесса сразу.
 
 Полное описание архитектуры, файлов и функций проекта находится в
-[`PROJECT_GUIDE.txt`](PROJECT_GUIDE.txt).
+[`docs/PROJECT_GUIDE.txt`](docs/PROJECT_GUIDE.txt).
+Примеры запросов и описание всех HTTP-методов — в
+[`docs/API_GUIDE.txt`](docs/API_GUIDE.txt).
+
+## Структура проекта
+
+- `app/` — Python API, расчёты и сервисы данных.
+- `frontend/src/` — исходный код интерфейса React/TypeScript.
+- `frontend/public/` — статические файлы, копируемые при сборке.
+- `frontend/dist/` — результат `npm run build`, генерируется автоматически;
+  это не исходный код, его не нужно редактировать или добавлять в Git.
+- `data/` — стартовый снимок и демо-вакансии.
+- `tests/` — автоматические тесты backend.
+- `docs/` — инструкции, API-контракт и вспомогательные примеры.
+
+Чтобы заново создать `frontend/dist/`, выполни `npm run build` из корня.
 
 ## Как пользоваться
 
@@ -153,6 +168,7 @@ npm test
 - `GET /api/export.csv` и `GET /api/export.xlsx` — экспорт отчёта
 - `POST /api/vacancies/import-xlsx` — импорт таблицы Excel
 
-Полный интерактивный список методов и схем доступен в `/docs`. Контракт API описан в `api_contract_for_frontend.json`.
+Полный интерактивный список методов и схем доступен в `/docs`. Контракт API
+описан в [`docs/api_contract_for_frontend.json`](docs/api_contract_for_frontend.json).
 
 Автоматический сбор данных с Avito не подключён: вакансии оттуда можно добавить вручную или импортировать из CSV.

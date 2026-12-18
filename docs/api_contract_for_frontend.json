@@ -143,7 +143,7 @@
   ],
   "hh": {
     "official_api": "Anonymous search/detail API calls require a descriptive HH_USER_AGENT; this environment returned 403/bad_user_agent responses.",
-    "fallback": "Read public HH search and vacancy pages, at most 10 per search; stop on HTTP 429.",
+    "fallback": "Read public HH search and vacancy pages. Return up to 15 matching vacancies; candidate pages are fetched with at most two concurrent requests. Stop on HTTP 429.",
     "default_region": {
       "host": "volgograd.hh.ru",
       "area_id": "24"
