@@ -189,9 +189,13 @@ app/api_models.py
   Pydantic-модели HTTP-запросов:
   ImportRequest содержит список вакансий для JSON-импорта;
   HHLinkRequest — ссылку для импорта;
-  HHSearchRequest — должность, город и лимит 1..15;
+  HHSearchRequest — должность, город и необязательные границы периода публикации;
   DecisionRequest — решение accepted/rejected;
-  DraftRequest — текст и статус черновика.
+  DraftRequest — период, текст и статус черновика.
+
+app/date_ranges.py
+  date_range_error() проверяет порядок дат и возвращает сообщение об ошибке,
+  если начальная дата позже конечной.
 
 app/models/vacancy.py
   VacancyCreate — валидируемая форма входной вакансии. Pydantic задаёт
@@ -209,16 +213,18 @@ app/store.py
   load_demo() добавляет JSON-демо-записи, не перезаписывая уже существующие.
   load_initial() очищает оперативное состояние и заново загружает снимок.
   _read_records() читает JSON-файл в UTF-8.
-  selected_vacancies() выбирает записи с подходящей должностью и точным
-  совпадением города без учёта регистра.
+  selected_vacancies() выбирает записи по должности и городу, а при наличии
+  границ — только с датой публикации внутри включительного периода.
+  Записи без даты публикации в ограниченный диапазон не входят.
+  _is_in_date_range() применяет фильтр периода.
+  draft_key() отделяет сохранённые выводы по должности, городу и периоду.
   record_hh_vacancy() валидирует и сохраняет запись HH, обновляет повторно
   найденную вакансию, а ранее отклонённую оставляет отклонённой.
 
 app/analysis.py
-  build_analysis() — координатор сводки для должности и города. Получает
-  записи из store, отбирает строки для анализа и принятые вакансии, строит
-  сводную статистику и сравнение, генерирует текст вывода и возвращает
-  единый объект API вместе с допущениями расчёта.
+  build_analysis() — координатор сводки для должности, города и периода.
+  Получает отфильтрованные записи из store, строит статистику и сравнение,
+  генерирует текст вывода и возвращает объект API вместе с допущениями.
 
 app/analysis_metrics.py
   relevant_rows() исключает synthetic, если есть реальные записи.
@@ -260,7 +266,8 @@ app/routes/__init__.py
   Excel. main.py подключает этот общий router.
 
 app/routes/vacancies.py
-  GET /api/vacancies — получить подходящие записи.
+  GET /api/vacancies — получить подходящие записи; date_from/date_to
+  ограничивают публикации выбранным включительным периодом.
   POST /api/vacancies/import — импорт JSON-списка, ошибки повторных ID
   преобразуются в HTTP 409.
   POST /api/demo/load — добавить учебные записи.
@@ -281,16 +288,18 @@ app/routes/hh.py
   _raise_hh_error() переводит ошибку внешнего источника в подходящий HTTP-код.
 
 app/routes/analysis.py
-  GET /api/analysis вызывает build_analysis() для должности и города.
-  PUT /api/draft сохраняет пользовательский текст и решение в оперативном
-  хранилище по ключу (должность, город).
+  GET /api/analysis вызывает build_analysis() для должности, города и периода.
+  PUT /api/draft сохраняет пользовательский текст и решение в памяти по ключу
+  (должность, город, период).
 
 app/routes/export.py
   GET /api/export.csv формирует CSV со столбцами export_data, добавляет BOM
-  для совместимости русских символов с электронными таблицами и отдаёт файл.
+  для совместимости русских символов, ограничивает выборку переданным
+  диапазоном дат и отдаёт файл.
 
 app/routes/xlsx.py
-  GET /api/export.xlsx создаёт XLSX и задаёт MIME type/имя скачивания.
+  GET /api/export.xlsx создаёт XLSX по должности, городу и выбранному периоду,
+  задаёт MIME type/имя скачивания.
   POST /api/vacancies/import-xlsx проверяет расширение и лимит 10 МБ,
   разбирает книгу, валидирует строки, добавляет их в store и конвертирует
   понятные ошибки в HTTP 4xx.
@@ -371,11 +380,15 @@ app/services/hh_http.py
 
 app/services/hh_search.py
   search_hh_vacancies() выбирает официальный API или публичные HTML-страницы,
-  проверяет ответы и фильтрует вакансии по должности и городу.
-  _validate_search() проверяет лимит и непустые параметры.
+  проходит доступные страницы и фильтрует вакансии по должности, городу и
+  периоду. Поиск включает вакансии без указанной зарплаты.
+  _validate_search() проверяет непустые параметры и порядок дат.
   _area_id() берёт HH_AREA_ID или использует Волгоград area 24; неизвестный
   город требует настройки.
-  _filter_records() оставляет подходящие вакансии в ответе API.
+  _filter_records() оставляет подходящие вакансии в ответе API и предупреждает
+  о публикациях без даты, которые нельзя отнести к заданному периоду.
+  _matches_date_range() сопоставляет дату публикации с включительными
+  границами периода.
   _fetch_search_results() ограниченно параллельно загружает страницы
   найденных кандидатов, собирает совпадения и предупреждения.
   _submit_candidate_pages() отправляет загрузку страниц в ThreadPoolExecutor.
@@ -385,16 +398,20 @@ app/services/hh_search_pages.py
   уточнения после него, не смешивая произвольные похожие должности.
   _search_page() строит URL страницы поиска и запускает HTML-парсер результатов.
   _canonical_results() фильтрует ссылки по названию, канонизирует их,
-  удаляет дубликаты и ограничивает количество.
-  _search_candidates() получает до трёх страниц результатов с ограниченным
-  overfetch, чтобы после проверки деталей осталось достаточно совпадений.
+  удаляет дубликаты.
+  _search_candidates() листает страницы HH до конца доступных результатов и
+  прекращает поиск при пустой или повторяющейся странице.
   city_matches() сопоставляет город точно или с уточнением после запятой.
 
 app/services/hh_api.py
   _api_vacancy() загружает одну вакансию по ID и преобразует JSON в запись.
-  _search_api() вызывает endpoint поиска API, при необходимости добавляет
-  employer_id и переводит каждый item в запись.
+  _search_api() постранично получает все страницы, объявленные HH API,
+  передаёт фильтр дат и employer_id и переводит items в записи.
   _decode_json() разбирает JSON и сообщает о неправильном формате.
+
+app/services/hh_dates.py
+  hh_date_parameters() переводит даты UI в полные границы суток для запроса
+  HH; смещение по умолчанию соответствует Волгограду (+03:00).
 
 app/services/hh_api_record.py
   _record_from_api_item() преобразует API-поля HH в схему приложения:
@@ -441,7 +458,10 @@ app/services/hh_salary.py
   _salary_basis() ищет рядом с суммой слова «на руки»/«до вычета».
   _amount_positions() находит текстовые позиции чисел для такого поиска.
   _publication_date() безопасно разбирает дату публикации в ISO.
-  _schedule() берёт workHours или ищет график в тексте описания.
+  _schedule() берёт workHours или распознаёт график в тексте описания, в том
+  числе варианты без двоеточия вроде «График работы 2/2 8ч в день». Поиск
+  через API дополнительно загружает подробности только для вакансий, у которых
+  в результатах поиска график пустой.
 
 app/services/hh_conditions.py
   CONDITION_TERMS содержит распознаваемые маркеры льгот/условий.
@@ -486,14 +506,16 @@ frontend/src/App.tsx
 frontend/src/types.ts
   Общие интерфейсы данных: Source, ContractType, ReviewStatus, DraftDecision,
   Vacancy, VacancyInput, TargetComparison, Analysis, SearchResult и Notice.
+  Analysis/SearchResult также содержат границы применённого периода.
   Это договор между API-клиентом и React-компонентами на уровне TypeScript.
 
 frontend/src/lib/api.ts
   request<T>() делает fetch, добавляет JSON Content-Type, разбирает ответы,
   превращает неуспешный HTTP-ответ в Error.
-  query() кодирует position/city для URL.
-  getAnalysis()/getVacancies() загружают отчёт/вакансии.
-  searchHH()/importHHUrl() запускают поиск и импорт HH.
+  query() кодирует должность, город и необязательные границы периода.
+  getAnalysis()/getVacancies() загружают отчёт/вакансии с тем же периодом.
+  searchHH() запускает поиск HH без прикладного лимита, передавая даты.
+  importHHUrl() импортирует вакансию HH по ссылке.
   loadDemo()/importVacancies()/importXlsx() выполняют загрузки данных.
   updateDecision()/updateDraft() сохраняют решение по вакансии и черновик.
   csvExportUrl()/xlsxExportUrl() формируют адреса скачивания отчётов.
@@ -519,9 +541,12 @@ frontend/src/lib/csv.ts
 ------------------------------------------
 
 frontend/src/hooks/useMonitoring.ts
-  useMonitoring() содержит состояние должности/города, данных аналитики,
-  вакансий, текста и статуса черновика, уведомления и загрузки.
-  fetchData() параллельно получает анализ и список вакансий; при необходимости
+  useMonitoring() содержит состояние должности/города и диапазона дат
+  (по умолчанию последние 30 дней), данных аналитики, вакансий, текста и
+  статуса черновика, уведомления и загрузки.
+  dateInputValue() форматирует дату для поля HTML date.
+  defaultDateRange() задаёт включительный период последних 30 дней.
+  fetchData() параллельно получает фильтрованный анализ и список вакансий; при необходимости
   сбрасывает локально редактировавшийся черновик на серверную версию.
   refresh() проверяет параметры, обновляет экран и переводит ошибки в notice.
   editDraft() помечает черновик изменённым и обновляет его текст.
@@ -530,13 +555,15 @@ frontend/src/hooks/useMonitoring.ts
 
 frontend/src/hooks/useInitialMonitoring.ts
   useInitialMonitoring() при монтировании запрашивает стартовый анализ и
-  вакансии для продавца-кассира в Волгограде, не перезаписывает уже изменённый
-  текст черновика, сообщает об ошибках и выключает индикатор загрузки.
+  вакансии для продавца-кассира в Волгограде за выбранный период, не
+  перезаписывает уже изменённый текст черновика, сообщает об ошибках и
+  выключает индикатор загрузки.
   Флаг active не даёт обновить состояние после размонтирования.
 
 frontend/src/hooks/actionTypes.ts
   BusyAction — список операций, которые могут блокировать кнопки.
-  DashboardState — минимальная часть состояния, нужная действиям.
+  DashboardState — должность, город, период и минимальная часть состояния,
+  нужная действиям.
   PerformAction — тип оболочки для асинхронного действия.
   AddVacancy — тип callback добавления вакансии.
 
@@ -575,12 +602,14 @@ frontend/src/components/TopBar.tsx
   к Swagger.
 
 frontend/src/components/SearchPanel.tsx
-  SearchPanel() показывает поля должности/города, кнопку обновления сводки,
-  кнопку поиска HH и встраивает SearchTools. Отключает действия при загрузке.
+  SearchPanel() показывает поля должности/города/периода, кнопки обновления
+  сводки и поиска HH, встраивает SearchTools. Отключает поиск при неверном
+  диапазоне дат и действия — во время загрузки.
 
 frontend/src/components/SearchTools.tsx
   SearchTools() управляет URL HH и скрытым input файла, выбирает CSV/XLSX по
-  расширению, показывает кнопки импорта/демо/экспорта.
+  расширению, показывает кнопки импорта/демо/экспорта. Экспортные ссылки
+  включают выбранный период.
 
 frontend/src/components/NoticeBanner.tsx
   NoticeBanner() показывает success/error уведомление или ничего, если notice
@@ -626,7 +655,8 @@ frontend/src/components/VacancyRow.tsx
 frontend/src/components/ManualVacancyForm.tsx
   ManualVacancyForm() показывает форму ручного ввода.
   submit() отменяет стандартную отправку браузера, собирает FormData,
-  преобразует значения к VacancyInput и вызывает onAdd.
+  преобразует значения, включая необязательную дату публикации, к VacancyInput
+  и вызывает onAdd.
 
 frontend/src/components/ConclusionEditor.tsx
   ConclusionEditor() показывает изменяемый черновик, статус решения,
@@ -701,6 +731,8 @@ tests/test_analysis.py:
   регистра и отсутствие повторного подсчёта условия в одной вакансии;
   test_exact_position_and_city_filter_keeps_unrelated_rows_out() — фильтр по
   должности и городу;
+  test_date_range_filters_vacancies_by_inclusive_publication_dates() —
+  включительные границы публикации и исключение записей без даты;
   test_synthetic_rows_are_excluded_when_real_records_exist() — приоритет
   реальных записей над synthetic;
   test_real_vacancy_without_source_link_requires_review() — статус проверки
@@ -730,7 +762,12 @@ tests/test_hh.py:
   test_external_url_is_rejected() — отказ от URL вне домена HH;
   test_position_match_accepts_location_suffix_only() — допустимый суффикс
   должности;
-  test_search_limit_is_capped_at_fifteen() — граница лимита поиска.
+  test_search_request_accepts_date_range_without_result_limit() — новый
+  контракт без поля limit;
+  test_search_request_rejects_reversed_date_range() — проверка порядка дат.
+tests/test_hh_api.py:
+  test_search_reads_every_available_page_with_date_bounds() — постраничная
+  загрузка официального API и передача включительных границ периода.
 tests/test_hh_html.py:
   test_rur_structured_salary_is_rendered_as_rubles() — структурированная
   зарплата RUR;
@@ -739,8 +776,10 @@ tests/test_hh_html.py:
   с нужной суммой.
 tests/test_hh_search.py:
   test_parser_only_uses_vacancy_title_links() — извлекаются ссылки заголовков;
-  test_search_candidates_collect_multiple_pages_with_bounded_overfetch() —
-  сбор нескольких страниц с ограниченным overfetch.
+  test_search_candidates_collects_all_pages_until_hh_returns_no_new_items() —
+  чтение всех страниц до конца выдачи;
+  test_public_page_search_includes_date_range_and_salary_unknown_jobs() —
+  фильтр периода без исключения вакансий без зарплаты.
 tests/test_hh_search_route.py:
   test_hh_search_fetches_target_employer_separately() — отдельный поиск
   целевого работодателя.
