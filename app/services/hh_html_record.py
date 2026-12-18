@@ -33,11 +33,10 @@ def _record_from_job_posting(
     description_text = _description_text(description) if isinstance(description, str) else ""
     visible_text = _html_text(html)
     facts = _html_vacancy_facts(html)
-    salary_range, contract_type = _salary_from_job_posting(job, visible_text)
+    salary_text = facts.get("vacancy-salary", "") or visible_text
+    salary_range, contract_type = _salary_from_job_posting(job, salary_text)
     if not salary_range:
-        salary_range, contract_type = _salary_from_text(
-            facts.get("vacancy-salary", "")
-        )
+        salary_range, contract_type = _salary_from_text(salary_text)
     schedule_text = "\n".join(
         part
         for part in (

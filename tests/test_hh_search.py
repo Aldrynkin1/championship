@@ -6,7 +6,7 @@ from unittest.mock import patch
 from app.services.hh import _search_candidates
 from app.services.hh_search import _enrich_missing_schedules
 from app.services.hh_parsers import _SearchResultsParser
-from app.services.hh_search_pages import _search_page
+from app.services.hh_search_pages import MAX_SEARCH_RESPONSE_BYTES, _search_page
 
 
 class HHSearchParserTests(unittest.TestCase):
@@ -80,6 +80,10 @@ class HHSearchParserTests(unittest.TestCase):
 
         self.assertEqual(len(results), 1)
         query = parse_qs(urlsplit(request.call_args.args[0]).query)
+        self.assertEqual(
+            request.call_args.kwargs["max_response_bytes"],
+            MAX_SEARCH_RESPONSE_BYTES,
+        )
         self.assertEqual(query["date_from"], ["2026-11-01T00:00:00+0300"])
         self.assertEqual(query["date_to"], ["2026-11-30T23:59:59+0300"])
         self.assertNotIn("only_with_salary", query)

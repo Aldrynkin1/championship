@@ -30,7 +30,9 @@ class _HHRedirectHandler(HTTPRedirectHandler):
         return super().redirect_request(request, response, code, message, headers, new_url)
 
 
-def _request(url: str, accept: str) -> bytes:
+def _request(
+    url: str, accept: str, max_response_bytes: int = MAX_RESPONSE_BYTES
+) -> bytes:
     user_agent = os.getenv("HH_USER_AGENT", "HoReCaSalaryMonitor/0.1 (local prototype)")
     request = Request(url, headers={"Accept": accept, "User-Agent": user_agent})
     try:
@@ -39,8 +41,8 @@ def _request(url: str, accept: str) -> bytes:
         ) as response:
             if not _is_hh_host(urlsplit(response.geturl()).hostname):
                 raise HHSourceError("HH перенаправил запрос за пределы домена hh.ru.")
-            body = response.read(MAX_RESPONSE_BYTES + 1)
-            if len(body) > MAX_RESPONSE_BYTES:
+            body = response.read(max_response_bytes + 1)
+            if len(body) > max_response_bytes:
                 raise HHSourceError("Ответ HH превышает допустимый размер.")
             return body
     except HTTPError as error:

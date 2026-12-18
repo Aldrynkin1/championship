@@ -18,11 +18,14 @@ class NormalizeSalaryTests(unittest.TestCase):
     def test_hourly_and_shift_rates_use_documented_monthly_assumptions(self):
         hourly = normalize_salary("500 руб./час")
         shift = normalize_salary("2 500 руб./смена", "gross")
+        observed_shift = normalize_salary("от 5 000 ₽/смена на руки", "net")
 
         self.assertEqual(hourly["salary_net_monthly"], 76_560)
         self.assertEqual(hourly["salary_unit"], "hour")
         self.assertEqual(shift["salary_net_monthly"], 47_850)
         self.assertEqual(shift["salary_unit"], "shift")
+        self.assertEqual(observed_shift["salary_net_monthly"], 110_000)
+        self.assertEqual(observed_shift["salary_unit"], "shift")
 
     def test_daily_weekly_and_yearly_rates_convert_to_monthly(self):
         daily = normalize_salary("5 000 ₽/день", "net")

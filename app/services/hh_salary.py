@@ -29,11 +29,16 @@ def _salary_from_job_posting(job: dict, visible_text: str) -> tuple[str, str]:
         amount = f"от {_amount_text(lower)}"
     else:
         amount = f"до {_amount_text(upper)}"
-    unit = str(value.get("unitText", "MONTH")).upper()
+    unit = (
+        "SHIFT"
+        if _is_shift_salary(visible_text, (lower, upper))
+        else str(value.get("unitText", "MONTH")).upper()
+    )
     unit_label = {
         "MONTH": "руб./мес.",
         "HOUR": "руб./час",
         "DAY": "руб./день",
+        "SHIFT": "руб./смена",
         "WEEK": "руб./неделю",
         "YEAR": "руб./год",
     }.get(unit, "руб.")
@@ -69,22 +74,24 @@ def _salary_from_text(text: str) -> tuple[str, str]:
         amount = _amount_text(lower)
 
     unit_text = text[match.end() :].casefold()
-    unit = "MONTH"
-    for marker, candidate in (
-        ("час", "HOUR"),
-        ("день", "DAY"),
-        ("дня", "DAY"),
-        ("дней", "DAY"),
-        ("недел", "WEEK"),
-        ("год", "YEAR"),
-    ):
-        if marker in unit_text[:50]:
-            unit = candidate
-            break
+    unit = "SHIFT" if _is_shift_salary(text, (lower, upper)) else "MONTH"
+    if unit != "SHIFT":
+        for marker, candidate in (
+            ("час", "HOUR"),
+            ("день", "DAY"),
+            ("дня", "DAY"),
+            ("дней", "DAY"),
+            ("недел", "WEEK"),
+            ("год", "YEAR"),
+        ):
+            if marker in unit_text[:50]:
+                unit = candidate
+                break
     unit_label = {
         "MONTH": "руб./мес.",
         "HOUR": "руб./час",
         "DAY": "руб./день",
+        "SHIFT": "руб./смена",
         "WEEK": "руб./неделю",
         "YEAR": "руб./год",
     }[unit]
@@ -95,6 +102,19 @@ def _salary_from_text(text: str) -> tuple[str, str]:
 
 def _parse_amount(value: str) -> list[float]:
     return _numbers(value)
+
+
+def _is_shift_salary(
+    visible_text: str, amounts: tuple[int | float | None, ...]
+) -> bool:
+    text = visible_text.casefold()
+    shift_pattern = re.compile(
+        r"(?:\bза\s+(?:(?:\d+|одну)\s+)?смен\w*|/\s*смен\w*)"
+    )
+    return any(
+        shift_pattern.search(text[max(0, position - 40) : position + 80])
+        for position in _amount_positions(text, amounts)
+    )
 
 
 def _salary_basis(

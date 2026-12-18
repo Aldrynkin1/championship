@@ -1,4 +1,5 @@
 import json
+from html import unescape
 
 from .hh_http import HHSourceError
 from .hh_parsers import _JsonLdParser, _TextParser, _VacancyFactsParser
@@ -37,5 +38,15 @@ def _json_ld_job_posting(html: str) -> dict:
         candidates = value if isinstance(value, list) else [value]
         for candidate in candidates:
             if isinstance(candidate, dict) and candidate.get("@type") == "JobPosting":
-                return candidate
+                return _unescape_json_strings(candidate)
     raise HHSourceError("Вакансия не содержит доступных структурированных данных.")
+
+
+def _unescape_json_strings(value):
+    if isinstance(value, str):
+        return unescape(value)
+    if isinstance(value, list):
+        return [_unescape_json_strings(item) for item in value]
+    if isinstance(value, dict):
+        return {key: _unescape_json_strings(item) for key, item in value.items()}
+    return value

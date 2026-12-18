@@ -2,7 +2,7 @@ import json
 import unittest
 
 from app.services.hh import _record_from_html_page
-from app.services.hh_salary import _salary_from_job_posting
+from app.services.hh_salary import _salary_from_job_posting, _salary_from_text
 
 
 class HHHtmlRecordTests(unittest.TestCase):
@@ -79,6 +79,93 @@ class HHHtmlRecordTests(unittest.TestCase):
         )
         self.assertEqual(result["contract_type"], "net")
         self.assertIn("на руки", result["salary_range"])
+
+    def test_explicit_per_shift_text_overrides_structured_day_unit(self):
+        job = {
+            "@type": "JobPosting",
+            "title": "Продавец-кассир",
+            "baseSalary": {
+                "currency": "RUB",
+                "value": {"minValue": 5_000, "unitText": "DAY"},
+            },
+        }
+        html = (
+            f'<script type="application/ld+json">{json.dumps(job, ensure_ascii=False)}</script>'
+            '<div data-qa="vacancy-salary">'
+            "от 5 000 ₽ за смену на руки</div>"
+        )
+
+        result = _record_from_html_page(
+            html,
+            "https://volgograd.hh.ru/vacancy/139983360",
+            "139983360",
+        )
+
+        self.assertEqual(result["salary_range"], "от 5 000 ₽/смена на руки")
+        self.assertEqual(result["contract_type"], "net")
+
+    def test_salary_text_parses_per_shift_unit(self):
+        self.assertEqual(
+            _salary_from_text("от 3 000 ₽ за смену на руки"),
+            ("от 3 000 ₽/смена на руки", "net"),
+        )
+
+    def test_salary_basis_comes_from_salary_field_not_other_page_text(self):
+        job = {
+            "@type": "JobPosting",
+            "title": "Продавец-кассир",
+            "hiringOrganization": {"name": "Магазин"},
+            "jobLocation": {
+                "address": {"addressLocality": "Волгоград"},
+            },
+            "baseSalary": {
+                "currency": "RUB",
+                "value": {"minValue": 100_800, "unitText": "MONTH"},
+            },
+        }
+        html = (
+            f'<script type="application/ld+json">{json.dumps(job, ensure_ascii=False)}</script>'
+            '<div data-qa="vacancy-salary">'
+            "от 100 800 ₽ за месяц до вычета налогов</div>"
+            "<p>100 800 ₽ на руки при другом варианте оформления</p>"
+        )
+
+        result = _record_from_html_page(
+            html,
+            "https://volgograd.hh.ru/vacancy/140679905",
+            "140679905",
+        )
+
+        self.assertEqual(
+            result["salary_range"],
+            "от 100 800 ₽/мес. до вычета налогов",
+        )
+        self.assertEqual(result["contract_type"], "gross")
+
+    def test_json_ld_text_decodes_html_entities(self):
+        job = {
+            "@type": "JobPosting",
+            "title": 'Продавец-кассир в ресторан &quot;Металлург-парк&quot;',
+            "hiringOrganization": {"name": "Кафе &amp; Магазин"},
+            "jobLocation": {
+                "address": {"addressLocality": "Волгоград"},
+            },
+        }
+        html = (
+            f'<script type="application/ld+json">{json.dumps(job, ensure_ascii=False)}</script>'
+        )
+
+        result = _record_from_html_page(
+            html,
+            "https://volgograd.hh.ru/vacancy/139983360",
+            "139983360",
+        )
+
+        self.assertEqual(
+            result["position"],
+            'Продавец-кассир в ресторан "Металлург-парк"',
+        )
+        self.assertEqual(result["company"], "Кафе & Магазин")
 
     def test_extracts_schedule_hours_and_salary_from_hh_display_fields(self):
         job = {

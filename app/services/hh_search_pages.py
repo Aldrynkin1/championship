@@ -13,6 +13,7 @@ from .hh_http import (
 from .hh_parsers import _SearchResultsParser
 
 HH_PAGE_SIZE = 100
+MAX_SEARCH_RESPONSE_BYTES = 5_000_000
 
 
 def position_matches(actual: str, requested: str) -> bool:
@@ -46,7 +47,13 @@ def _search_page(
         parameters["employer_id"] = employer_id
     url = f"https://{host}/search/vacancy?{urlencode(parameters)}"
     parser = _SearchResultsParser()
-    parser.feed(_request(url, "text/html").decode("utf-8", "replace"))
+    parser.feed(
+        _request(
+            url,
+            "text/html",
+            max_response_bytes=MAX_SEARCH_RESPONSE_BYTES,
+        ).decode("utf-8", "replace")
+    )
     return _canonical_results(parser.items, host, position)
 
 
