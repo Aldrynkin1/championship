@@ -1,4 +1,5 @@
 import json
+from datetime import date
 
 from app.config import DEMO_FILE, SNAPSHOT_FILE
 from app.models.vacancy import VacancyCreate
@@ -6,7 +7,7 @@ from app.services.hh import position_matches
 from app.services.salary import normalize_salary
 
 vacancies: dict[str, dict] = {}
-drafts: dict[tuple[str, str], dict[str, str]] = {}
+drafts: dict[tuple[str, str, date | None, date | None], dict[str, str]] = {}
 
 
 class DuplicateVacancyError(ValueError):
@@ -64,14 +65,47 @@ def _read_records(path) -> list[dict]:
         return json.load(file)
 
 
-def selected_vacancies(position: str, city: str) -> list[dict]:
+def selected_vacancies(
+    position: str,
+    city: str,
+    date_from: date | None = None,
+    date_to: date | None = None,
+) -> list[dict]:
     normalized_city = city.strip().casefold()
     return [
         item
         for item in vacancies.values()
         if position_matches(item["position"], position)
         and item["city"].strip().casefold() == normalized_city
+        and _is_in_date_range(item, date_from, date_to)
     ]
+
+
+def _is_in_date_range(
+    record: dict, date_from: date | None, date_to: date | None
+) -> bool:
+    if date_from is None and date_to is None:
+        return True
+    publication_date = record.get("publication_date")
+    if not publication_date:
+        return False
+    try:
+        published = date.fromisoformat(publication_date)
+    except ValueError:
+        return False
+    return (
+        (date_from is None or published >= date_from)
+        and (date_to is None or published <= date_to)
+    )
+
+
+def draft_key(
+    position: str,
+    city: str,
+    date_from: date | None,
+    date_to: date | None,
+) -> tuple[str, str, date | None, date | None]:
+    return (position.casefold(), city.casefold(), date_from, date_to)
 
 
 def record_hh_vacancy(raw_record: dict) -> tuple[dict, bool]:
