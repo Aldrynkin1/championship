@@ -18,13 +18,13 @@ export function ManualVacancyForm({ busy, onAdd }: Props) {
       position: String(data.get("position") || ""),
       city: String(data.get("city") || ""),
       salary_range: String(data.get("salary") || ""),
+      publication_date: String(data.get("publication_date") || "") || null,
       contract_type: String(
         data.get("contract_type") || "unknown",
       ) as ContractType,
       schedule_graph: String(data.get("schedule") || ""),
       working_conditions: String(data.get("conditions") || ""),
       link: String(data.get("link") || ""),
-      publication_date: null,
     });
     form.reset();
   };
@@ -55,6 +55,10 @@ export function ManualVacancyForm({ busy, onAdd }: Props) {
         <label>
           Зарплата
           <input name="salary" placeholder="40 000–50 000 ₽ на руки" />
+        </label>
+        <label>
+          Дата публикации
+          <input name="publication_date" type="date" />
         </label>
         <label>
           Указана как
