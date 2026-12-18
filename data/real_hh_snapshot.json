@@ -19,12 +19,12 @@
     "company": "METRO.Торговые центры",
     "position": "Продавец-кассир",
     "city": "Волгоград",
-    "salary_range": "",
-    "contract_type": "unknown",
-    "schedule_graph": "",
+    "salary_range": "52 000 ₽/мес. до вычета налогов",
+    "contract_type": "gross",
+    "schedule_graph": "5/2, 8 ч/день",
     "working_conditions": "ДМС, Питание, Обучение",
     "link": "https://volgograd.hh.ru/vacancy/140453367",
-    "fixation_date": "2026-12-17",
+    "fixation_date": "2026-12-18",
     "publication_date": "2026-12-17"
   },
   {
@@ -77,10 +77,10 @@
     "city": "Волгоград",
     "salary_range": "от 60 800 до 69 900 ₽/мес. до вычета налогов",
     "contract_type": "gross",
-    "schedule_graph": "",
+    "schedule_graph": "2/2",
     "working_conditions": "Обучение, Премии, Карьерный рост",
     "link": "https://volgograd.hh.ru/vacancy/130329207",
-    "fixation_date": "2026-12-17",
+    "fixation_date": "2026-12-18",
     "publication_date": "2026-12-17"
   },
   {
