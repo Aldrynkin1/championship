@@ -1,6 +1,8 @@
+from datetime import date
 import os
 from urllib.parse import urlencode, urljoin
 
+from .hh_dates import hh_date_parameters
 from .hh_http import (
     DEFAULT_HOST,
     HHSourceError,
@@ -10,7 +12,7 @@ from .hh_http import (
 )
 from .hh_parsers import _SearchResultsParser
 
-MAX_SEARCH_RESULTS = 15
+HH_PAGE_SIZE = 100
 
 
 def position_matches(actual: str, requested: str) -> bool:
@@ -25,8 +27,9 @@ def position_matches(actual: str, requested: str) -> bool:
 def _search_page(
     position: str,
     area_id: str,
-    limit: int,
     page: int = 0,
+    date_from: date | None = None,
+    date_to: date | None = None,
     employer_id: str | None = None,
 ) -> list[dict[str, str]]:
     host = os.getenv("HH_HOST", DEFAULT_HOST).strip().lower()
@@ -35,20 +38,20 @@ def _search_page(
     parameters = {
         "text": position,
         "area": area_id,
-        "items_on_page": max(limit * 2, 20),
+        "items_on_page": HH_PAGE_SIZE,
         "page": page,
-        "only_with_salary": "true",
+        **hh_date_parameters(date_from, date_to),
     }
     if employer_id:
         parameters["employer_id"] = employer_id
     url = f"https://{host}/search/vacancy?{urlencode(parameters)}"
     parser = _SearchResultsParser()
     parser.feed(_request(url, "text/html").decode("utf-8", "replace"))
-    return _canonical_results(parser.items, host, position, limit)
+    return _canonical_results(parser.items, host, position)
 
 
 def _canonical_results(
-    items: list[dict[str, str]], host: str, position: str, limit: int
+    items: list[dict[str, str]], host: str, position: str
 ) -> list[dict[str, str]]:
     results: list[dict[str, str]] = []
     seen: set[str] = set()
@@ -63,33 +66,30 @@ def _canonical_results(
         if vacancy_id not in seen:
             seen.add(vacancy_id)
             results.append({"id_vacancy": vacancy_id, "url": canonical})
-        if len(results) >= limit:
-            break
     return results
 
 
 def _search_candidates(
     position: str,
     area_id: str,
-    limit: int,
+    date_from: date | None = None,
+    date_to: date | None = None,
     employer_id: str | None = None,
 ) -> list[dict[str, str]]:
-    candidate_limit = limit if employer_id else min(limit * 2, MAX_SEARCH_RESULTS * 2)
     candidates: list[dict[str, str]] = []
     seen: set[str] = set()
-    for page in range(3):
-        remaining = candidate_limit - len(candidates)
-        if remaining <= 0:
+    page = 0
+    while True:
+        results = _search_page(
+            position, area_id, page, date_from, date_to, employer_id
+        )
+        new_results = [item for item in results if item["id_vacancy"] not in seen]
+        if not new_results:
             break
-        results = _search_page(position, area_id, remaining, page, employer_id)
-        for item in results:
-            if item["id_vacancy"] not in seen:
-                seen.add(item["id_vacancy"])
-                candidates.append(item)
-                if len(candidates) >= candidate_limit:
-                    break
-        if not results:
-            break
+        for item in new_results:
+            seen.add(item["id_vacancy"])
+            candidates.append(item)
+        page += 1
     return candidates
 
 
