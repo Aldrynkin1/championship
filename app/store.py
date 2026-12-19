@@ -109,6 +109,14 @@ def draft_key(
 
 
 def record_hh_vacancy(raw_record: dict) -> tuple[dict, bool]:
+    return record_source_vacancy(raw_record)
+
+
+def record_trudvsem_vacancy(raw_record: dict) -> tuple[dict, bool]:
+    return record_source_vacancy(raw_record)
+
+
+def record_source_vacancy(raw_record: dict) -> tuple[dict, bool]:
     record = prepare_vacancy(VacancyCreate.model_validate(raw_record))
     existing = vacancies.get(record["id_vacancy"])
     if existing is not None and existing["review_status"] == "rejected":

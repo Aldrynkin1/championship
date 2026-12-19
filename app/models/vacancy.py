@@ -10,7 +10,7 @@ class VacancyCreate(BaseModel):
     """Fields captured from a public vacancy or a manual import."""
 
     id_vacancy: str = Field(default_factory=lambda: str(uuid4()), min_length=1, description="ID объявления или локальный ID.")
-    source: Literal["hh.ru", "avito.ru", "manual", "synthetic"] = "manual"
+    source: Literal["hh.ru", "avito.ru", "trudvsem.ru", "manual", "synthetic"] = "manual"
     company: str = "Не указано"
     position: str = Field(min_length=1)
     city: str = Field(min_length=1)

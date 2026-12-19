@@ -14,6 +14,7 @@ interface Props {
   onDateTo: (value: string) => void;
   onRefresh: () => void;
   onSearch: () => void;
+  onSearchTrudvsem: () => void;
   onImportLink: (url: string) => void;
   onImportCsv: (file: File) => void;
   onImportExcel: (file: File) => void;
@@ -75,6 +76,13 @@ export function SearchPanel(props: Props) {
           disabled={disabled || invalidDateRange}
         >
           <Search size={16} /> Найти на HH
+        </button>
+        <button
+          className="button button-outline"
+          onClick={props.onSearchTrudvsem}
+          disabled={disabled || invalidDateRange}
+        >
+          <Search size={16} /> Найти на Работа в России
         </button>
       </div>
       <SearchTools

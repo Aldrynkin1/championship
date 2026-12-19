@@ -15,6 +15,7 @@ from app.store import (
     load_demo,
     load_initial,
     prepare_vacancy,
+    record_trudvsem_vacancy,
     selected_vacancies,
     vacancies,
 )

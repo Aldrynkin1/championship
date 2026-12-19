@@ -3,6 +3,7 @@ import type { DraftDecision, Notice, VacancyInput } from "../types";
 
 export type BusyAction =
   | "hh"
+  | "trudvsem"
   | "link"
   | "demo"
   | "csv"

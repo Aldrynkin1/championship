@@ -68,6 +68,29 @@ export const searchHH = (
       ...(dateTo ? { date_to: dateTo } : {}),
     }),
   });
+export const searchTrudvsem = (
+  position: string,
+  city: string,
+  dateFrom?: string,
+  dateTo?: string,
+) =>
+  request<{
+    found: number;
+    imported: number;
+    updated: number;
+    date_from: string | null;
+    date_to: string | null;
+    method: string;
+    warnings: string[];
+  }>("/api/trudvsem/search", {
+    method: "POST",
+    body: JSON.stringify({
+      position,
+      city,
+      ...(dateFrom ? { date_from: dateFrom } : {}),
+      ...(dateTo ? { date_to: dateTo } : {}),
+    }),
+  });
 export const importHHUrl = (url: string) =>
   request<{
     imported: number;

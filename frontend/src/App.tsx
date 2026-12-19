@@ -193,6 +193,7 @@ export default function App() {
               onDateTo={data.setDateTo}
               onRefresh={() => data.refresh(data.position, data.city, true)}
               onSearch={actions.searchMarket}
+              onSearchTrudvsem={actions.searchTrudvsemMarket}
               onImportLink={actions.importLink}
               onImportCsv={actions.importCsv}
               onImportExcel={actions.importExcel}

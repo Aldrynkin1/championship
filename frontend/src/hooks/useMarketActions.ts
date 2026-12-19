@@ -4,6 +4,7 @@ import {
   importXlsx,
   loadDemo,
   searchHH,
+  searchTrudvsem,
 } from "../lib/api";
 import { parseVacancies } from "../lib/csv";
 import type { DashboardState, PerformAction } from "./actionTypes";
@@ -27,6 +28,24 @@ export function useMarketActions(
         : "";
       state.setNotice({
         message: `HH: рынок ${result.market_found}, целевая компания ${result.target_found}, всего ${result.found}. Добавлено ${result.imported}, обновлено ${result.updated}. ${result.method}${warnings}`,
+      });
+    });
+
+  const searchTrudvsemMarket = () =>
+    perform("trudvsem", async () => {
+      const result = await searchTrudvsem(
+        state.position,
+        state.city,
+        state.dateFrom,
+        state.dateTo,
+      );
+      if (!(await state.refresh(state.position, state.city, true))) return;
+      const details = result.warnings.slice(0, 2).join(" · ");
+      const warnings = result.warnings.length
+        ? ` Предупреждения: ${result.warnings.length}. ${details}${result.warnings.length > 2 ? " …" : ""}`
+        : "";
+      state.setNotice({
+        message: `Работа в России: найдено ${result.found}. Добавлено ${result.imported}, обновлено ${result.updated}. ${result.method}${warnings}`,
       });
     });
 
@@ -80,6 +99,7 @@ export function useMarketActions(
 
   return {
     searchMarket,
+    searchTrudvsemMarket,
     importLink,
     loadSample,
     importCsv,

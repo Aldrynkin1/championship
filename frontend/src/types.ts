@@ -1,4 +1,9 @@
-export type Source = "hh.ru" | "avito.ru" | "manual" | "synthetic";
+export type Source =
+  | "hh.ru"
+  | "avito.ru"
+  | "trudvsem.ru"
+  | "manual"
+  | "synthetic";
 export type ContractType = "gross" | "net" | "unknown";
 export type ReviewStatus = "accepted" | "rejected" | "requires_review";
 export type DraftDecision = "pending" | "accepted" | "rejected";
