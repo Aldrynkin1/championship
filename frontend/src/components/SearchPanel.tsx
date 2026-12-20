@@ -75,14 +75,14 @@ export function SearchPanel(props: Props) {
           onClick={props.onSearch}
           disabled={disabled || invalidDateRange}
         >
-          <Search size={16} /> Найти на HH
+          <Search size={16} /> Найти на HH + Работа в России
         </button>
         <button
           className="button button-outline"
           onClick={props.onSearchTrudvsem}
           disabled={disabled || invalidDateRange}
         >
-          <Search size={16} /> Найти на Работа в России
+          <Search size={16} /> Только Работа в России
         </button>
       </div>
       <SearchTools

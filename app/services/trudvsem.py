@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import time
 from datetime import date
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit
@@ -9,7 +10,10 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from app.services.hh_search_pages import position_matches
 
 MAX_RESPONSE_BYTES = 5_000_000
-REQUEST_TIMEOUT_SECONDS = 45
+REQUEST_TIMEOUT_SECONDS = 15
+UPSTREAM_RETRIES = 1
+RETRYABLE_HTTP_STATUSES = {502, 503, 504}
+RETRYABLE_API_STATUSES = {str(code) for code in RETRYABLE_HTTP_STATUSES}
 PAGE_LIMIT = 100
 MAX_PAGES = 100
 ALLOWED_HOSTS = {"opendata.trudvsem.ru", "trudvsem.ru", "www.trudvsem.ru"}
@@ -55,52 +59,69 @@ def _request_page(parameters: dict) -> dict:
             "User-Agent": "HoReCaSalaryMonitor/1.0",
         },
     )
-    try:
-        with build_opener(_TrudvsemRedirectHandler()).open(
-            request, timeout=REQUEST_TIMEOUT_SECONDS
-        ) as response:
-            final_host = (urlsplit(response.geturl()).hostname or "").lower()
-            if final_host not in ALLOWED_HOSTS:
+    for attempt in range(UPSTREAM_RETRIES + 1):
+        try:
+            with build_opener(_TrudvsemRedirectHandler()).open(
+                request, timeout=REQUEST_TIMEOUT_SECONDS
+            ) as response:
+                final_host = (urlsplit(response.geturl()).hostname or "").lower()
+                if final_host not in ALLOWED_HOSTS:
+                    raise TrudvsemSourceError(
+                        "Работа в России перенаправила запрос за пределы официального домена."
+                    )
+                body = response.read(MAX_RESPONSE_BYTES + 1)
+                if len(body) > MAX_RESPONSE_BYTES:
+                    raise TrudvsemSourceError(
+                        "Ответ Работа в России превышает допустимый размер."
+                    )
+            payload = json.loads(body.decode("utf-8", "replace"))
+            if not isinstance(payload, dict):
                 raise TrudvsemSourceError(
-                    "Работа в России перенаправила запрос за пределы официального домена."
+                    "Неожиданная структура ответа Работа в России."
                 )
-            body = response.read(MAX_RESPONSE_BYTES + 1)
-            if len(body) > MAX_RESPONSE_BYTES:
+            status = payload.get("status")
+            if status is not None and str(status) != "200":
+                meta = payload.get("meta")
+                detail = meta.get("error") if isinstance(meta, dict) else None
+                if (
+                    str(status) in RETRYABLE_API_STATUSES
+                    and attempt < UPSTREAM_RETRIES
+                ):
+                    time.sleep(0.5)
+                    continue
                 raise TrudvsemSourceError(
-                    "Ответ Работа в России превышает допустимый размер."
+                    f"Работа в России вернула ошибку API {status}"
+                    + (f": {detail}" if detail else "."),
+                    status_code=int(status)
+                    if str(status).isdigit()
+                    and int(status) in RETRYABLE_HTTP_STATUSES
+                    else None,
                 )
-    except HTTPError as error:
-        raise TrudvsemSourceError(
-            f"Работа в России вернула HTTP {error.code}.",
-            status_code=error.code,
-        ) from error
-    except URLError as error:
-        raise TrudvsemSourceError(
-            f"Не удалось подключиться к Работа в России: {error.reason}"
-        ) from error
-    except TimeoutError as error:
-        raise TrudvsemSourceError(
-            "Истекло время ожидания ответа Работа в России."
-        ) from error
-    try:
-        payload = json.loads(body.decode("utf-8", "replace"))
-    except json.JSONDecodeError as error:
-        raise TrudvsemSourceError(
-            "Работа в России вернула невалидный JSON."
-        ) from error
-    if not isinstance(payload, dict):
-        raise TrudvsemSourceError(
-            "Неожиданная структура ответа Работа в России."
-        )
-    status = payload.get("status")
-    if status is not None and str(status) != "200":
-        meta = payload.get("meta")
-        detail = meta.get("error") if isinstance(meta, dict) else None
-        raise TrudvsemSourceError(
-            f"Работа в России вернула ошибку API {status}"
-            + (f": {detail}" if detail else ".")
-        )
-    return payload
+            return payload
+        except HTTPError as error:
+            error.close()
+            if (
+                error.code in RETRYABLE_HTTP_STATUSES
+                and attempt < UPSTREAM_RETRIES
+            ):
+                time.sleep(0.5)
+                continue
+            raise TrudvsemSourceError(
+                f"Работа в России вернула HTTP {error.code}.",
+                status_code=error.code,
+            ) from error
+        except URLError as error:
+            raise TrudvsemSourceError(
+                f"Не удалось подключиться к Работа в России: {error.reason}"
+            ) from error
+        except TimeoutError as error:
+            raise TrudvsemSourceError(
+                "Истекло время ожидания ответа Работа в России."
+            ) from error
+        except json.JSONDecodeError as error:
+            raise TrudvsemSourceError(
+                "Работа в России вернула невалидный JSON."
+            ) from error
 
 
 def _extract_rows(payload: dict) -> list:

@@ -77,6 +77,72 @@ class TrudvsemTests(unittest.TestCase):
             "https://opendata.trudvsem.ru/api/v1/vacancies",
         )
 
+    def test_request_retries_temporary_gateway_error_once(self):
+        from urllib.error import HTTPError
+
+        class FakeResponse:
+            def __init__(self, body):
+                self.body = body
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_):
+                return None
+
+            def geturl(self):
+                return "https://opendata.trudvsem.ru/api/v1/vacancies"
+
+            def read(self, _):
+                return self.body
+
+        opener = Mock()
+        opener.open.side_effect = [
+            HTTPError("https://opendata.trudvsem.ru/api/v1/vacancies", 502, "Bad Gateway", {}, None),
+            FakeResponse(b'{"status":"200","results":{"vacancies":[]}}'),
+        ]
+        with (
+            patch("app.services.trudvsem.build_opener", return_value=opener),
+            patch("app.services.trudvsem.time.sleep") as sleep,
+        ):
+            payload = _request_page({"text": "повар", "limit": 100, "offset": 0})
+
+        self.assertEqual(payload["status"], "200")
+        self.assertEqual(opener.open.call_count, 2)
+        sleep.assert_called_once_with(0.5)
+
+    def test_request_retries_api_gateway_error_once(self):
+        class FakeResponse:
+            def __init__(self, body):
+                self.body = body
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_):
+                return None
+
+            def geturl(self):
+                return "https://opendata.trudvsem.ru/api/v1/vacancies"
+
+            def read(self, _):
+                return self.body
+
+        opener = Mock()
+        opener.open.side_effect = [
+            FakeResponse(b'{"status":"502","meta":{"error":"temporary failure"}}'),
+            FakeResponse(b'{"status":"200","results":{"vacancies":[]}}'),
+        ]
+        with (
+            patch("app.services.trudvsem.build_opener", return_value=opener),
+            patch("app.services.trudvsem.time.sleep") as sleep,
+        ):
+            payload = _request_page({"text": "повар", "limit": 100, "offset": 0})
+
+        self.assertEqual(payload["status"], "200")
+        self.assertEqual(opener.open.call_count, 2)
+        sleep.assert_called_once_with(0.5)
+
     def test_search_pages_by_page_number_and_filters_publication_dates_locally(self):
         vacancy = {
             "vacancy": {
