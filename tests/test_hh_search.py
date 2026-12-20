@@ -3,13 +3,34 @@ import unittest
 from urllib.parse import parse_qs, urlsplit
 from unittest.mock import patch
 
-from app.services.hh import _search_candidates
-from app.services.hh_search import _enrich_missing_schedules
+from app.services.hh import HHSourceError, _search_candidates
+from app.services.hh_search import _enrich_missing_schedules, search_hh_vacancies
 from app.services.hh_parsers import _SearchResultsParser
 from app.services.hh_search_pages import MAX_SEARCH_RESPONSE_BYTES, _search_page
 
 
 class HHSearchParserTests(unittest.TestCase):
+    def test_api_forbidden_notice_explains_real_contact_user_agent(self):
+        with (
+            patch("app.services.hh_search._api_is_configured", return_value=True),
+            patch(
+                "app.services.hh_search._search_api",
+                side_effect=HHSourceError("forbidden", status_code=403),
+            ),
+            patch("app.services.hh_search._search_candidates", return_value=[]),
+            patch(
+                "app.services.hh_search._fetch_search_results",
+                return_value=([], []),
+            ),
+        ):
+            _, method, _ = search_hh_vacancies(
+                "Продавец-кассир",
+                "Волгоград",
+            )
+
+        self.assertIn("Проверьте формат HH_USER_AGENT", method)
+        self.assertIn("Поиск продолжен", method)
+
     def test_enrich_missing_schedule_from_vacancy_details(self):
         records = [
             {"id_vacancy": "123", "link": "https://hh.ru/vacancy/123", "schedule_graph": ""}

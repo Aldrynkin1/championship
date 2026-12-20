@@ -1,5 +1,9 @@
 from datetime import date
+from io import BytesIO
 import unittest
+from urllib.error import HTTPError, URLError
+from urllib.request import Request
+from unittest.mock import Mock, patch
 
 from pydantic import ValidationError
 
@@ -12,9 +16,28 @@ from app.services.hh import (
     canonical_vacancy_url,
     position_matches,
 )
+from app.services.hh_http import HHSourceError, _HHRedirectHandler, _request
 
 
 class HHValidationTests(unittest.TestCase):
+    def test_http_error_includes_safe_json_description(self):
+        error = HTTPError(
+            "https://api.hh.ru/vacancies",
+            403,
+            "Forbidden",
+            {},
+            BytesIO(b'{"errors":[{"description":"Access denied by policy"}]}'),
+        )
+        opener = Mock()
+        opener.open.side_effect = error
+
+        with patch("app.services.hh_http.build_opener", return_value=opener):
+            with self.assertRaises(HHSourceError) as raised:
+                _request("https://api.hh.ru/vacancies", "application/json")
+
+        self.assertEqual(raised.exception.status_code, 403)
+        self.assertIn("Access denied by policy", str(raised.exception))
+
     def test_rur_api_currency_is_rendered_as_rubles(self):
         record = _record_from_api_item(
             {
@@ -82,6 +105,35 @@ class HHValidationTests(unittest.TestCase):
     def test_external_url_is_rejected(self):
         with self.assertRaises(HHSourceError):
             canonical_vacancy_url("https://example.com/vacancy/139764830")
+
+    def test_external_redirect_is_rejected_with_target_host(self):
+        handler = _HHRedirectHandler()
+        request = Request("https://volgograd.hh.ru/vacancy/123")
+
+        with self.assertRaisesRegex(URLError, "example.com"):
+            handler.redirect_request(
+                request,
+                None,
+                302,
+                "Found",
+                {},
+                "https://example.com/vacancy/123",
+            )
+
+    def test_http_redirect_on_hh_domain_is_upgraded_to_https(self):
+        handler = _HHRedirectHandler()
+        request = Request("https://volgograd.hh.ru/vacancy/123")
+
+        redirected = handler.redirect_request(
+            request,
+            None,
+            302,
+            "Found",
+            {},
+            "http://hh.ru/vacancy/123",
+        )
+
+        self.assertEqual(redirected.full_url, "https://hh.ru/vacancy/123")
 
     def test_position_match_accepts_location_suffix_only(self):
         self.assertTrue(

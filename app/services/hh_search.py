@@ -40,10 +40,16 @@ def search_hh_vacancies(
                 raise
             if error.status_code not in {400, 403}:
                 raise
-            api_notice = (
-                f"HH API вернул HTTP {error.status_code}; "
-                "выполнен поиск по открытым страницам HH."
-            )
+            if error.status_code == 403:
+                api_notice = (
+                    f"{error} Проверьте формат HH_USER_AGENT и доступность "
+                    "HH API. Поиск продолжен по открытым страницам HH."
+                )
+            else:
+                api_notice = (
+                    "HH API вернул HTTP 400; "
+                    "выполнен поиск по открытым страницам HH."
+                )
     candidates = _search_candidates(
         position.strip(), area_id, date_from, date_to, employer_id
     )
